@@ -15,7 +15,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
           accentColor: '#2563EB',
           showWalletLoginFirst: false
         },
-        loginMethods: ['google', 'email', 'apple', 'wallet'],
+        loginMethods: ['google', 'email', 'wallet'],
         defaultChain: bsc,
         supportedChains: [bsc],
         embeddedWallets: {
