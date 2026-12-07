@@ -100,19 +100,12 @@ export const useAppStore = create<AppState>()(
       userPin: null,
       setUserPin: (pin) => set({ userPin: pin }),
 
-      idrBalance: 5000000,
-      usdtBalance: 150,
-      bnbBalance: 0.25,
-      earnBalanceIDR: 1000000,
+      idrBalance: 0,
+      usdtBalance: 0,
+      bnbBalance: 0,
+      earnBalanceIDR: 0,
 
-      holdings: {
-        DSM: {
-          symbol: 'DSM',
-          name: 'DSM Ecosystem',
-          category: 'dev',
-          qty: 1200,
-          avgBuyPriceIDR: 410
-        },
+      holdings: {},
         NVDA: {
           symbol: 'NVDA',
           name: 'NVIDIA Corp.',
