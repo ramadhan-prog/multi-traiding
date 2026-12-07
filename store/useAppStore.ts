@@ -77,6 +77,7 @@ interface AppState {
   withdrawIDR: (amountIDR: number) => { success: boolean; message: string };
   transferAsset: (toAddress: string, amountIDR: number) => { success: boolean; message: string };
   stakeToEarn: (amountIDR: number) => { success: boolean; message: string };
+  unstakeFromEarn: (amountIDR: number) => { success: boolean; message: string };
   openFuturesPosition: (
     pair: string,
     side: 'LONG' | 'SHORT',
@@ -352,6 +353,17 @@ export const useAppStore = create<AppState>()(
         return { success: true, message: 'Transfer berhasil dikirim!' };
       },
 
+      unstakeFromEarn: (amountIDR) => {
+        const state = get();
+        if (state.earnBalanceIDR < amountIDR) {
+          return { success: false, message: 'Saldo Earn tidak mencukupi.' };
+        }
+        set((prev) => ({
+          earnBalanceIDR: prev.earnBalanceIDR - amountIDR,
+          idrBalance: prev.idrBalance + amountIDR
+        }));
+        return { success: true, message: 'Berhasil menarik dana Earn ke saldo IDR!' };
+      },
       stakeToEarn: (amountIDR) => {
         const state = get();
         if (state.idrBalance < amountIDR) {

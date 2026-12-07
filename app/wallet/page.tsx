@@ -32,12 +32,14 @@ export default function WalletPage() {
     earnBalanceIDR,
     holdings,
     transactions,
-    stakeToEarn
+    stakeToEarn,
+    unstakeFromEarn
   } = useAppStore();
 
   const [localHide, setLocalHide] = useState(hideBalance);
   const [activeSection, setActiveSection] = useState<'ASSETS' | 'EARN' | 'HISTORY'>('ASSETS');
   const [earnAmount, setEarnAmount] = useState('');
+  const [earnMode, setEarnMode] = useState<'STAKE' | 'UNSTAKE'>('STAKE');
   const [earnMsg, setEarnMsg] = useState('');
   const [pinOpen, setPinOpen] = useState(false);
 
@@ -233,7 +235,7 @@ export default function WalletPage() {
       )}
 
       {activeSection === 'EARN' && (
-        <section className="p-4 rounded-2xl bg-[#131822] border border-gray-800 space-y-3">
+        <section className="p-4 rounded-2xl bg-[#131822] border border-gray-800 space-y-3.5">
           <div className="flex items-center justify-between">
             <div>
               <span className="text-xs text-gray-400 block">Total Saldo Earn</span>
@@ -241,24 +243,51 @@ export default function WalletPage() {
             </div>
             <span className="px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-400 text-xs font-bold">APY 8.5%</span>
           </div>
-          <input
-            type="number"
-            value={earnAmount}
-            onChange={(e) => setEarnAmount(e.target.value)}
-            placeholder="Nominal IDR ke Earn"
-            className="w-full px-3.5 py-3 rounded-xl bg-[#0B0E14] border border-gray-800 text-xs text-white outline-none"
-          />
+
+          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#0B0E14] border border-gray-800">
+            <button
+              onClick={() => { setEarnMode('STAKE'); setEarnMsg(''); setEarnAmount(''); }}
+              className={`py-2 rounded-lg text-xs font-bold transition ${earnMode === 'STAKE' ? 'bg-blue-600 text-white' : 'text-gray-400'}`}
+            >
+              Simpan Earn
+            </button>
+            <button
+              onClick={() => { setEarnMode('UNSTAKE'); setEarnMsg(''); setEarnAmount(''); }}
+              className={`py-2 rounded-lg text-xs font-bold transition ${earnMode === 'UNSTAKE' ? 'bg-emerald-600 text-white' : 'text-gray-400'}`}
+            >
+              Tarik Earn
+            </button>
+          </div>
+
+          <div className="relative">
+            <input
+              type="number"
+              value={earnAmount}
+              onChange={(e) => setEarnAmount(e.target.value)}
+              placeholder={earnMode === 'STAKE' ? 'Nominal IDR ke Earn' : 'Nominal tarik ke saldo IDR'}
+              className="w-full px-3.5 py-3 pr-16 rounded-xl bg-[#0B0E14] border border-gray-800 text-xs text-white outline-none"
+            />
+            {earnMode === 'UNSTAKE' && earnBalanceIDR > 0 && (
+              <button
+                onClick={() => setEarnAmount(String(earnBalanceIDR))}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 px-2 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 text-[10px] font-bold"
+              >
+                MAX
+              </button>
+            )}
+          </div>
+
           <button
             onClick={() => {
               const val = Number(earnAmount);
               if (!val || val <= 0) return setEarnMsg('Masukkan nominal valid.');
-              const res = stakeToEarn(val);
+              const res = earnMode === 'STAKE' ? stakeToEarn(val) : unstakeFromEarn(val);
               setEarnMsg(res.message);
               if (res.success) setEarnAmount('');
             }}
-            className="w-full py-3 rounded-xl bg-blue-600 text-white font-bold text-xs"
+            className={`w-full py-3 rounded-xl text-white font-bold text-xs ${earnMode === 'STAKE' ? 'bg-blue-600' : 'bg-emerald-600'}`}
           >
-            Mulai Earn Sekarang
+            {earnMode === 'STAKE' ? 'Mulai Earn Sekarang' : 'Tarik ke Saldo IDR'}
           </button>
           {earnMsg && <p className="text-xs text-emerald-400">{earnMsg}</p>}
         </section>
