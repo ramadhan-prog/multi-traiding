@@ -10,7 +10,7 @@ const nextConfig: NextConfig = {
       ...config.resolve.fallback,
       fs: false,
       net: false,
-      tls: false, "@stripe/crypto": false, "@farcaster/mini-app-solana": false,
+      tls: false, "@stripe/stripe-js": false, "@stripe/crypto": false, "@farcaster/mini-app-solana": false,
     };
     return config;
   },
