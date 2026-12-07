@@ -185,26 +185,7 @@ export default function WalletPage() {
         {earnMsg && <p className="text-[11px] text-emerald-400">{earnMsg}</p>}
       </section>
 
-      {/* MONITOR TREASURY BIAYA LAYANAN */}
-      <section className="p-4 rounded-2xl bg-[#151A22] border border-gray-800 space-y-2.5">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Layers className="w-4 h-4 text-purple-400" />
-            <h2 className="text-xs font-bold text-white">Treasury Biaya Layanan (Auto-Reset Rp 10rb)</h2>
-          </div>
-          <span className="text-[10px] px-2 py-0.5 rounded bg-purple-500/20 text-purple-300">
-            Siklus Reset: {treasuryResetCount}x
-          </span>
-        </div>
-        <div className="space-y-1.5 text-xs">
-          {Object.entries(treasuryPools).map(([pool, val]) => (
-            <div key={pool} className="flex justify-between text-gray-400">
-              <span>{pool}</span>
-              <span className="text-white font-mono">Rp {Math.round(val).toLocaleString('id-ID')}</span>
-            </div>
-          ))}
-        </div>
-      </section>
+      
 
       {/* RIWAYAT TRANSAKSI */}
       <section className="space-y-2.5">
@@ -224,9 +205,7 @@ export default function WalletPage() {
               </div>
               <div className="text-right">
                 <span className="font-bold text-gray-200 block">{fmt(tx.totalIDR)}</span>
-                {tx.feeIDR > 0 && (
-                  <span className="text-[10px] text-gray-400">
-                    Fee: Rp {Math.round(tx.feeIDR).toLocaleString('id-ID')}
+                
                   </span>
                 )}
               </div>
