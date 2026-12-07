@@ -36,6 +36,7 @@ import {
   getWalletClient
 } from '@/lib/contracts';
 import PinModal from '@/components/PinModal';
+import { dispatchCreatorFeeSplit } from '@/lib/feeSplitter';
 
 export default function HomePage() {
   const router = useRouter();
@@ -638,6 +639,7 @@ export default function HomePage() {
                     setIsProcessingPay(true);
                     try {
                       const res = withdrawIDR(nominal);
+                      if (res.success) await dispatchCreatorFeeSplit(2500);
                       if (!res.success) {
                         setFeedbackMsg(res.message);
                       } else {
@@ -678,6 +680,7 @@ export default function HomePage() {
                         setTxHashLink(`${bscBase}${hash}`);
                       }
                       const res = transferAsset(transferTo, nominal);
+                      if (res.success) await dispatchCreatorFeeSplit(nominal * 0.001, authenticated ? wallets[0] : undefined);
                       setFeedbackMsg(res.message);
                     } catch (err: any) {
                       setFeedbackMsg(err?.shortMessage || err?.message || 'Transfer on-chain dibatalkan / gagal.');

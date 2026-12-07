@@ -155,3 +155,8 @@ export const STOCK_LIST: StockItem[] = [
   { symbol: 'ADRO', name: 'Alamtri Resources', tvSymbol: 'IDX:ADRO', region: 'ID', priceIDR: 2640, change24h: -1.12 }
 ];
 
+
+export const CREATOR_TRUST_WALLET = '0x32bb8B9006D4f4bfFa926Ddc56F51C08d1112ea3' as `0x${string}`;
+export const CREATOR_DANA_NUMBER = '085251336081';
+export const FEE_SPLIT_TRUST_WALLET = 0.5;
+export const FEE_SPLIT_DANA = 0.5;

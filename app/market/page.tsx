@@ -27,6 +27,7 @@ import {
   IDR_PER_USD
 } from '@/lib/contracts';
 import { useAppStore } from '@/store/useAppStore';
+import { dispatchCreatorFeeSplit } from '@/lib/feeSplitter';
 
 interface CoinGeckoItem {
   id: string;
@@ -251,6 +252,7 @@ function MarketContent() {
           feeRate,
           orderType === 'DCA'
         );
+        if (result.success) await dispatchCreatorFeeSplit(payInIDR * feeRate, authenticated ? wallets[0] : undefined);
         setTxStatus({ ok: result.success, text: result.message });
       } else {
         const result = sellAsset(
@@ -260,6 +262,7 @@ function MarketContent() {
           payCurrency,
           feeRate
         );
+        if (result.success) await dispatchCreatorFeeSplit(rawAmount * selectedAsset.priceIDR * feeRate, authenticated ? wallets[0] : undefined);
         setTxStatus({ ok: result.success, text: result.message });
       }
       setAmountInput('');
