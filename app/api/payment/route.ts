@@ -14,7 +14,7 @@ export async function POST(req: Request) {
       const danaShareIDR = Math.floor(totalFee * 0.5);
       const trustShareIDR = totalFee - danaShareIDR;
 
-      if (gatewayKey && process.env.PAYMENT_GATEWAY_URL && danaShareIDR >= 10000) {
+      if (gatewayKey && process.env.PAYMENT_GATEWAY_URL && danaShareIDR >= 15000) {
         await fetch(process.env.PAYMENT_GATEWAY_URL, {
           method: 'POST',
           headers: {
@@ -42,9 +42,9 @@ export async function POST(req: Request) {
       });
     }
 
-    if (!amountIDR || Number(amountIDR) < 10000) {
+    if (!amountIDR || Number(amountIDR) < 15000) {
       return NextResponse.json(
-        { success: false, message: 'Minimal transaksi Rp 10.000.' },
+        { success: false, message: 'Minimal transaksi Rp 15.000.' },
         { status: 400 }
       );
     }
@@ -68,8 +68,8 @@ export async function POST(req: Request) {
         method === 'QRIS'
           ? `00020101021226610014ID.CO.QRIS.WWW0215ID${Date.now()}5204599953033605802ID5913MULTI TRADING6304`
           : method === 'BANK'
-          ? `8808${Math.floor(1000000000 + Math.random() * 9000000000)}`
-          : `0812${Math.floor(10000000 + Math.random() * 90000000)}`;
+          ? `8808${Math.floor(1500000000 + Math.random() * 9000000000)}`
+          : `0812${Math.floor(15000000 + Math.random() * 90000000)}`;
 
       return NextResponse.json({
         success: true,
