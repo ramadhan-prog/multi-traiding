@@ -430,7 +430,7 @@ export const useAppStore = create<AppState>()(
         }))
     }),
     {
-      name: 'multi-trading-web3-storage'
+      name: 'multi-trading-storage-v2'
     }
   )
 );
