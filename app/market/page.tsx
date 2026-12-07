@@ -63,6 +63,7 @@ function MarketContent() {
   const [selectedAsset, setSelectedAsset] = useState<{
     symbol: string;
     name: string;
+    image?: string;
     category: 'dev' | 'crypto' | 'stock';
     priceIDR: number;
     change24h: number;
@@ -73,6 +74,7 @@ function MarketContent() {
   } | null>(null);
 
   const [tradeSide, setTradeSide] = useState<'BUY' | 'SELL'>('BUY');
+  const [chartInterval, setChartInterval] = useState<'15' | '60' | '240' | 'D' | 'W'>('60');
   const [orderType, setOrderType] = useState<'MARKET' | 'LIMIT' | 'DCA'>('MARKET');
   const [payCurrency, setPayCurrency] = useState<'IDR' | 'USDT' | 'BNB'>('BNB');
   const [amountInput, setAmountInput] = useState('');
@@ -267,7 +269,152 @@ function MarketContent() {
       setTxLoading(false);
     }
   };
-  return (<div className="p-4 max-w-md mx-auto space-y-4 pb-24 text-white"><div className="flex gap-2 overflow-x-auto">{(["crypto","dev","stock","gainers","losers"] as const).map(t=><button key={t} onClick={()=>{setActiveTab(t);setSelectedAsset(null)}} className={`px-3 py-1.5 rounded-xl text-xs font-bold ${activeTab===t?"bg-emerald-600":"bg-[#151A25]"}`}>{t}</button>)}</div><input value={searchQuery} onChange={e=>setSearchQuery(e.target.value)} placeholder="Cari..." className="w-full p-2.5 rounded-xl bg-[#151A25] text-xs"/>{selectedAsset?(<div className="p-4 rounded-2xl bg-[#151A25] space-y-3"><div className="flex justify-between"><span className="font-bold">{selectedAsset.name}</span><button onClick={()=>setSelectedAsset(null)} className="text-xs">Tutup</button></div>{selectedAsset.category==="dev"&&selectedAsset.ca&&(<div className="w-full h-64 rounded-xl overflow-hidden border border-gray-800"><iframe src={"https://dexscreener."+"com/bsc/"+selectedAsset.ca+"?embed=1&theme=dark&trades=0&info=0"} className="w-full h-full border-0"/></div>)}{selectedAsset.tvSymbol && (<div className="w-full h-56 rounded-xl overflow-hidden border border-gray-800"><iframe src={"https://s.tradingview."+"com/widgetembed/?symbol="+selectedAsset.tvSymbol+"&interval=15&theme=dark&style=1&locale=id&hide_top_toolbar=1"} className="w-full h-full border-0" /></div>)}{(()=>{const h=holdings[selectedAsset.symbol]||holdings[selectedAsset.symbol.toUpperCase()]||0;const val=h*selectedAsset.priceIDR;return(<div className="p-3.5 rounded-xl bg-[#0E1217] border border-gray-800 flex items-center justify-between"><span className="text-xs text-gray-400 font-medium">Total Saldo</span><div className="text-right"><p className="text-sm font-bold text-white">{selectedAsset.symbol.toUpperCase()} {h>0?h.toLocaleString("id-ID",{maximumFractionDigits:8}):"0"}</p><p className="text-xs text-gray-400">Rp {Math.round(val).toLocaleString("id-ID")}</p></div></div>);})()}<div className="grid grid-cols-2 gap-2"><button onClick={()=>setTradeSide("BUY")} className={`py-2 rounded-xl text-xs font-bold ${tradeSide==="BUY"?"bg-emerald-600":"bg-gray-800"}`}>BELI</button><button onClick={()=>setTradeSide("SELL")} className={`py-2 rounded-xl text-xs font-bold ${tradeSide==="SELL"?"bg-red-600":"bg-gray-800"}`}>JUAL</button></div><input type="number" value={amountInput} onChange={e=>setAmountInput(e.target.value)} placeholder={payCurrency} className="w-full p-2.5 rounded-xl bg-gray-900 text-sm"/>
+  return (<div className="p-4 max-w-md mx-auto space-y-4 pb-24 text-white"><div className="flex gap-2 overflow-x-auto">{(["crypto","dev","stock","gainers","losers"] as const).map(t=><button key={t} onClick={()=>{setActiveTab(t);setSelectedAsset(null)}} className={`px-3 py-1.5 rounded-xl text-xs font-bold ${activeTab===t?"bg-emerald-600":"bg-[#151A25]"}`}>{t}</button>)}</div><input value={searchQuery} onChange={e=>setSearchQuery(e.target.value)} placeholder="Cari..." className="w-full p-2.5 rounded-xl bg-[#151A25] text-xs"/>{selectedAsset ? (
+        <div className="rounded-3xl bg-[#11151E] border border-gray-800/80 p-4 space-y-4 shadow-xl">
+          <div className="flex items-center justify-between">
+            <button
+              onClick={() => { setSelectedAsset(null); setTxStatus(null); }}
+              className="flex items-center gap-2 text-gray-300 hover:text-white text-xs font-semibold"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Kembali</span>
+            </button>
+            <span className="px-2.5 py-0.5 rounded-full bg-gray-800 text-gray-300 text-[10px] font-bold uppercase">
+              {selectedAsset.category === 'dev' ? 'Four.meme • BSC' : selectedAsset.category}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-3">
+            {selectedAsset.image ? (
+              <img src={selectedAsset.image} alt={selectedAsset.name} className="w-10 h-10 rounded-full bg-gray-800" />
+            ) : (
+              <div className="w-10 h-10 rounded-full bg-blue-600/20 border border-blue-500/40 flex items-center justify-center font-bold text-sm text-blue-400">
+                {selectedAsset.symbol.slice(0, 3)}
+              </div>
+            )}
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-base font-bold text-white">{selectedAsset.name}</h2>
+                <span className="text-xs font-semibold text-gray-400">{selectedAsset.symbol}</span>
+              </div>
+              <div className="flex items-baseline gap-2 mt-0.5">
+                <span className="text-xl font-extrabold text-white">
+                  Rp {Math.round(selectedAsset.priceIDR || 0).toLocaleString('id-ID')}
+                </span>
+                <span className={`text-xs font-bold ${(selectedAsset.change24h || 0) >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+                  {(selectedAsset.change24h || 0) >= 0 ? '▲' : '▼'} {Math.abs(selectedAsset.change24h || 0).toFixed(2)}%
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="w-full h-56 rounded-2xl overflow-hidden bg-[#0B0E14] border border-gray-800/80 relative">
+            {selectedAsset.category === 'dev' && selectedAsset.ca ? (
+              <iframe
+                src={"https://dexscreener."+"com/bsc/" + selectedAsset.ca + "?embed=1&theme=dark&trades=0&info=0&chartStyle=2"}
+                className="w-full h-full border-0"
+              />
+            ) : (
+              <iframe
+                src={"https://s.tradingview."+"com/widgetembed/?symbol=" + encodeURIComponent(selectedAsset.tvSymbol || 'BINANCE:BTCUSDT') + "&interval=" + chartInterval + "&theme=dark&style=3&locale=id&hide_top_toolbar=1&hide_side_toolbar=1&hide_legend=1&save_image=0"}
+                className="w-full h-full border-0"
+              />
+            )}
+          </div>
+
+          <div className="grid grid-cols-5 gap-1.5 bg-[#0B0E14] p-1 rounded-xl border border-gray-800/80">
+            {[
+              { id: '15', label: '15M' },
+              { id: '60', label: '1J' },
+              { id: '240', label: '4J' },
+              { id: 'D', label: '1H' },
+              { id: 'W', label: '1M' }
+            ].map((tf) => (
+              <button
+                key={tf.id}
+                onClick={() => setChartInterval(tf.id as any)}
+                className={`py-1.5 rounded-lg text-[11px] font-bold transition ${
+                  chartInterval === tf.id
+                    ? 'bg-blue-600 text-white shadow'
+                    : 'text-gray-400 hover:text-white'
+                }`}
+              >
+                {tf.label}
+              </button>
+            ))}
+          </div>
+
+          {(() => {
+            const rawHolding = holdings[selectedAsset.symbol] ?? holdings[selectedAsset.symbol.toUpperCase()];
+            const qty = typeof rawHolding === 'number' ? rawHolding : Number(rawHolding?.amount || 0);
+            const safePrice = Number(selectedAsset.priceIDR || 0);
+            const valIDR = qty * safePrice;
+            return (
+              <div className="p-3.5 rounded-2xl bg-[#0B0E14] border border-gray-800/80 flex items-center justify-between">
+                <div>
+                  <span className="text-[11px] text-gray-400 block">Saldo {selectedAsset.symbol} Kamu</span>
+                  <span className="text-sm font-bold text-white">
+                    {qty > 0 ? qty.toLocaleString('id-ID', { maximumFractionDigits: 6 }) : '0'} {selectedAsset.symbol}
+                  </span>
+                </div>
+                <div className="text-right">
+                  <span className="text-[11px] text-gray-400 block">Nilai Aset</span>
+                  <span className="text-sm font-bold text-white">
+                    Rp {Math.round(valIDR || 0).toLocaleString('id-ID')}
+                  </span>
+                </div>
+              </div>
+            );
+          })()}
+
+          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-[#0B0E14] border border-gray-800/80">
+            <button
+              onClick={() => { setTradeSide('BUY'); setTxStatus(null); }}
+              className={`py-2.5 rounded-xl text-xs font-bold transition ${
+                tradeSide === 'BUY' ? 'bg-emerald-600 text-white' : 'text-gray-400 hover:text-white'
+              }`}
+            >
+              Beli
+            </button>
+            <button
+              onClick={() => { setTradeSide('SELL'); setTxStatus(null); }}
+              className={`py-2.5 rounded-xl text-xs font-bold transition ${
+                tradeSide === 'SELL' ? 'bg-red-600 text-white' : 'text-gray-400 hover:text-white'
+              }`}
+            >
+              Jual
+            </button>
+          </div>
+
+          <div className="space-y-2">
+            <div className="relative">
+              <input
+                type="number"
+                value={amountInput}
+                onChange={(e) => setAmountInput(e.target.value)}
+                placeholder={tradeSide === 'BUY' ? `Nominal (${payCurrency})` : `Jumlah ${selectedAsset.symbol}`}
+                className="w-full p-3.5 pr-16 rounded-2xl bg-[#0B0E14] border border-gray-800 text-sm font-bold text-white focus:outline-none focus:border-blue-500"
+              />
+              <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-400">
+                {tradeSide === 'BUY' ? payCurrency : selectedAsset.symbol}
+              </span>
+            </div>
+
+            {tradeSide === 'BUY' && payCurrency === 'IDR' && (
+              <div className="grid grid-cols-4 gap-1.5">
+                {[50000, 100000, 500000, 1000000].map((nom) => (
+                  <button
+                    key={nom}
+                    onClick={() => setAmountInput(String(nom))}
+                    className="py-1.5 rounded-xl bg-[#0B0E14] border border-gray-800 text-[11px] font-semibold text-gray-300 hover:border-blue-500"
+                  >
+                    {nom >= 1000000 ? '1 Jt' : `${nom / 1000}rb`}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
             {txStatus && (
               <div
                 className={`p-2.5 rounded-xl text-xs flex items-center gap-2 ${
@@ -413,6 +560,7 @@ function MarketContent() {
                         setSelectedAsset({
                           symbol: coin.symbol.toUpperCase(),
                           name: coin.name,
+                          image: coin.image,
                           category: 'crypto',
                           priceIDR: coin.current_price || 0,
                           change24h: pct,
