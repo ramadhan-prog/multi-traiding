@@ -1,9 +1,29 @@
 'use client';
 
 import React from 'react';
-import { PrivyProvider } from '@privy-io/react-auth';
+import { PrivyProvider, usePrivy } from '@privy-io/react-auth';
+import { useEffect } from 'react';
+import { useAppStore } from '@/store/useAppStore';
 import { bsc } from 'viem/chains';
 import { PRIVY_APP_ID } from '@/lib/contracts';
+
+
+function AccountStorageSync() {
+  const { ready, authenticated, user } = usePrivy();
+
+  useEffect(() => {
+    if (!ready) return;
+    const storageKey =
+      authenticated && user?.id
+        ? `multi-trading-user-${user.id.replace(/[^a-zA-Z0-9_-]/g, '_')}`
+        : 'multi-trading-guest';
+
+    useAppStore.persist.setOptions({ name: storageKey });
+    useAppStore.persist.rehydrate();
+  }, [ready, authenticated, user?.id]);
+
+  return null;
+}
 
 export default function Providers({ children }: { children: React.ReactNode }) {
   return (
@@ -23,6 +43,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
         }
       }}
     >
+      <AccountStorageSync />
       {children}
     </PrivyProvider>
   );
