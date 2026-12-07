@@ -1,15 +1,17 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import { usePrivy } from '@privy-io/react-auth';
 import {
-  Wallet,
+  ArrowDownLeft,
+  ArrowUpRight,
   PiggyBank,
   History,
   KeyRound,
-  ShieldCheck,
-  TrendingUp,
-  Layers
+  Eye,
+  EyeOff,
+  Wallet
 } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import {
@@ -30,144 +32,221 @@ export default function WalletPage() {
     earnBalanceIDR,
     holdings,
     transactions,
-    treasuryPools,
-    treasuryResetCount,
     stakeToEarn
   } = useAppStore();
 
+  const [localHide, setLocalHide] = useState(hideBalance);
+  const [activeSection, setActiveSection] = useState<'ASSETS' | 'EARN' | 'HISTORY'>('ASSETS');
   const [earnAmount, setEarnAmount] = useState('');
   const [earnMsg, setEarnMsg] = useState('');
   const [pinOpen, setPinOpen] = useState(false);
 
   const fmt = (val: number) =>
-    hideBalance ? 'Rp ••••••' : 'Rp ' + Math.round(val).toLocaleString('id-ID');
+    localHide ? 'Rp •••••••' : 'Rp ' + Math.round(val || 0).toLocaleString('id-ID');
 
-  const holdingList = Object.values(holdings);
+  const holdingList = Object.values(holdings || {});
 
+  const totalInvestmentIDR = holdingList.reduce((acc, item) => {
+    const devMatch = DEV_COINS.find((c) => c.symbol === item.symbol);
+    const stockMatch = STOCK_LIST.find((s) => s.symbol === item.symbol);
+    const currentPrice = devMatch
+      ? devMatch.priceIDR
+      : stockMatch
+      ? stockMatch.priceIDR
+      : item.avgBuyPriceIDR;
+    return acc + item.qty * (currentPrice || 0);
+  }, 0);
+
+  const totalPortfolioIDR =
+    (idrBalance || 0) +
+    (usdtBalance || 0) * IDR_PER_USD +
+    (bnbBalance || 0) * BNB_PRICE_IDR +
+    (earnBalanceIDR || 0) +
+    totalInvestmentIDR;
   return (
-    <div className="p-4 space-y-5">
+    <div className="p-4 max-w-md mx-auto space-y-5 pb-24 text-white">
       <div className="flex items-center justify-between">
-        <h1 className="text-lg font-extrabold text-white">Wallet Multi Trading</h1>
+        <div className="flex items-center gap-2">
+          <div className="w-8 h-8 rounded-xl bg-blue-600/20 border border-blue-500/30 flex items-center justify-center">
+            <Wallet className="w-4 h-4 text-blue-400" />
+          </div>
+          <div>
+            <h1 className="text-base font-extrabold text-white leading-tight">Dompet Saya</h1>
+            <span className="text-[10px] text-gray-400">Multi Trading Spot & Web3</span>
+          </div>
+        </div>
         {authenticated && (
           <button
             onClick={() => setPinOpen(true)}
-            className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-400 text-xs font-semibold"
+            className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#151A25] border border-gray-800 text-amber-400 text-[11px] font-semibold"
           >
-            <KeyRound className="w-3.5 h-3.5" /> Export Key
+            <KeyRound className="w-3.5 h-3.5" /> Key
           </button>
         )}
       </div>
 
-      {/* SALDO TUNAI & KRIPTO UTAMA */}
-      <section className="p-4 rounded-2xl bg-[#151A22] border border-gray-800 space-y-3">
-        <div className="flex items-center gap-2 text-xs text-gray-400">
-          <Wallet className="w-4 h-4 text-blue-400" />
-          <span>Saldo Likuid & Gas Fee</span>
+      <section className="p-5 rounded-3xl bg-gradient-to-br from-[#162238] via-[#121826] to-[#0D111A] border border-blue-500/20 shadow-xl space-y-5">
+        <div>
+          <div className="flex items-center justify-between">
+            <span className="text-xs text-blue-200/70 font-medium">Estimasi Total Nilai Aset</span>
+            <button
+              onClick={() => setLocalHide(!localHide)}
+              className="p-1.5 rounded-lg bg-white/5 text-gray-300"
+            >
+              {localHide ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            </button>
+          </div>
+          <p className="text-2xl font-extrabold text-white tracking-tight mt-1">
+            {fmt(totalPortfolioIDR)}
+          </p>
+          <div className="flex items-center gap-2 mt-1.5 text-[11px] text-gray-400">
+            <span>Tersedia (IDR):</span>
+            <span className="text-emerald-400 font-bold">{fmt(idrBalance)}</span>
+          </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-2 text-xs">
-          <div className="p-2.5 rounded-xl bg-[#0E1217] border border-gray-800">
-            <span className="text-gray-400 block text-[10px]">Rupiah (IDR)</span>
-            <span className="font-bold text-white mt-0.5 block">{fmt(idrBalance)}</span>
-          </div>
-          <div className="p-2.5 rounded-xl bg-[#0E1217] border border-gray-800">
-            <span className="text-gray-400 block text-[10px]">USDT</span>
-            <span className="font-bold text-white mt-0.5 block">
-              {hideBalance ? '••••' : `${usdtBalance.toFixed(2)} USDT`}
-            </span>
-            <span className="text-[10px] text-gray-500">{fmt(usdtBalance * IDR_PER_USD)}</span>
-          </div>
-          <div className="p-2.5 rounded-xl bg-[#0E1217] border border-gray-800">
-            <span className="text-gray-400 block text-[10px]">BNB (Gas)</span>
-            <span className="font-bold text-white mt-0.5 block">
-              {hideBalance ? '••••' : `${bnbBalance.toFixed(4)} BNB`}
-            </span>
-            <span className="text-[10px] text-gray-500">{fmt(bnbBalance * BNB_PRICE_IDR)}</span>
-          </div>
+        <div className="grid grid-cols-4 gap-2 pt-1">
+          <Link href="/" className="flex flex-col items-center gap-1.5">
+            <div className="w-11 h-11 rounded-2xl bg-blue-600 flex items-center justify-center shadow-lg shadow-blue-600/25">
+              <ArrowDownLeft className="w-5 h-5 text-white" />
+            </div>
+            <span className="text-[11px] font-semibold text-gray-200">Deposit</span>
+          </Link>
+
+          <Link href="/" className="flex flex-col items-center gap-1.5">
+            <div className="w-11 h-11 rounded-2xl bg-[#1C2436] border border-gray-700/70 flex items-center justify-center">
+              <ArrowUpRight className="w-5 h-5 text-blue-400" />
+            </div>
+            <span className="text-[11px] font-semibold text-gray-200">Tarik</span>
+          </Link>
+
+          <button onClick={() => setActiveSection('EARN')} className="flex flex-col items-center gap-1.5">
+            <div className="w-11 h-11 rounded-2xl bg-[#1C2436] border border-gray-700/70 flex items-center justify-center text-amber-400">
+              <PiggyBank className="w-5 h-5" />
+            </div>
+            <span className="text-[11px] font-semibold text-gray-200">Staking</span>
+          </button>
+
+          <button onClick={() => setActiveSection('HISTORY')} className="flex flex-col items-center gap-1.5">
+            <div className="w-11 h-11 rounded-2xl bg-[#1C2436] border border-gray-700/70 flex items-center justify-center text-cyan-400">
+              <History className="w-5 h-5" />
+            </div>
+            <span className="text-[11px] font-semibold text-gray-200">Riwayat</span>
+          </button>
         </div>
       </section>
+      <div className="flex border-b border-gray-800 text-xs font-bold">
+        {[
+          { id: 'ASSETS', label: `Aset Saya (${holdingList.length + 3})` },
+          { id: 'EARN', label: 'Triv Staking' },
+          { id: 'HISTORY', label: 'Mutasi' }
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            onClick={() => setActiveSection(tab.id as any)}
+            className={`flex-1 py-2.5 text-center border-b-2 transition ${
+              activeSection === tab.id
+                ? 'border-blue-500 text-blue-400'
+                : 'border-transparent text-gray-400'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
 
-      {/* PORTOFOLIO ASET (AVERAGE BUY PRICE & PNL) */}
-      <section className="space-y-2.5">
-        <div className="flex items-center gap-2">
-          <TrendingUp className="w-4 h-4 text-emerald-400" />
-          <h2 className="text-sm font-bold text-white">Aset Investasi ({holdingList.length})</h2>
-        </div>
+      {activeSection === 'ASSETS' && (
+        <section className="space-y-2.5">
+          <div className="p-3.5 rounded-2xl bg-[#131822] border border-gray-800/90 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-full bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center font-extrabold text-xs text-emerald-400">IDR</div>
+              <div>
+                <span className="font-bold text-sm text-white block">Rupiah Indonesia</span>
+                <span className="text-[11px] text-gray-400">Saldo Tunai</span>
+              </div>
+            </div>
+            <div className="text-right">
+              <span className="font-bold text-sm text-white block">{fmt(idrBalance)}</span>
+              <span className="text-[11px] text-emerald-400">Tersedia</span>
+            </div>
+          </div>
 
-        {holdingList.length === 0 ? (
-          <p className="text-xs text-gray-500 text-center py-4 bg-[#151A22] rounded-2xl border border-gray-800">
-            Belum ada aset kripto atau saham dimiliki.
-          </p>
-        ) : (
-          holdingList.map((item) => {
+          <div className="p-3.5 rounded-2xl bg-[#131822] border border-gray-800/90 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-full bg-teal-500/15 border border-teal-500/30 flex items-center justify-center font-extrabold text-xs text-teal-400">USDT</div>
+              <div>
+                <span className="font-bold text-sm text-white block">Tether USD</span>
+                <span className="text-[11px] text-gray-400">{localHide ? '••••' : `${usdtBalance.toFixed(2)} USDT`}</span>
+              </div>
+            </div>
+            <div className="text-right">
+              <span className="font-bold text-sm text-white block">{fmt(usdtBalance * IDR_PER_USD)}</span>
+              <span className="text-[11px] text-gray-400">Stablecoin</span>
+            </div>
+          </div>
+
+          <div className="p-3.5 rounded-2xl bg-[#131822] border border-gray-800/90 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-full bg-amber-500/15 border border-amber-500/30 flex items-center justify-center font-extrabold text-xs text-amber-400">BNB</div>
+              <div>
+                <span className="font-bold text-sm text-white block">BNB Smart Chain</span>
+                <span className="text-[11px] text-gray-400">{localHide ? '••••' : `${bnbBalance.toFixed(4)} BNB`}</span>
+              </div>
+            </div>
+            <div className="text-right">
+              <span className="font-bold text-sm text-white block">{fmt(bnbBalance * BNB_PRICE_IDR)}</span>
+              <span className="text-[11px] text-gray-400">Gas & Swap</span>
+            </div>
+          </div>
+          {holdingList.map((item) => {
             const devMatch = DEV_COINS.find((c) => c.symbol === item.symbol);
             const stockMatch = STOCK_LIST.find((s) => s.symbol === item.symbol);
-            const currentPrice = devMatch
-              ? devMatch.priceIDR
-              : stockMatch
-              ? stockMatch.priceIDR
-              : item.avgBuyPriceIDR;
-
+            const currentPrice = devMatch ? devMatch.priceIDR : stockMatch ? stockMatch.priceIDR : item.avgBuyPriceIDR;
             const marketValueIDR = item.qty * currentPrice;
             const costBasisIDR = item.qty * item.avgBuyPriceIDR;
             const pnlIDR = marketValueIDR - costBasisIDR;
             const pnlPct = costBasisIDR > 0 ? (pnlIDR / costBasisIDR) * 100 : 0;
 
             return (
-              <div key={item.symbol} className="p-3.5 rounded-2xl bg-[#151A22] border border-gray-800 space-y-2">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <span className="font-bold text-sm text-white">{item.symbol}</span>
-                    <span className="text-xs text-gray-400 ml-2">{item.name}</span>
+              <div key={item.symbol} className="p-3.5 rounded-2xl bg-[#131822] border border-gray-800/90 flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-full bg-blue-500/15 border border-blue-500/30 flex items-center justify-center font-extrabold text-xs text-blue-400">
+                    {item.symbol.slice(0, 4)}
                   </div>
-                  <span className="font-bold text-sm text-white">{fmt(marketValueIDR)}</span>
+                  <div>
+                    <span className="font-bold text-sm text-white block">{item.symbol}</span>
+                    <span className="text-[11px] text-gray-400">
+                      {localHide ? '••••' : `${item.qty.toLocaleString('id-ID', { maximumFractionDigits: 4 })} ${item.symbol}`}
+                    </span>
+                  </div>
                 </div>
-
-                <div className="grid grid-cols-3 gap-2 pt-2 border-t border-gray-800/80 text-[11px]">
-                  <div>
-                    <span className="text-gray-400 block">Harga Beli Rata2</span>
-                    <span className="text-gray-200 font-semibold">
-                      Rp {Math.round(item.avgBuyPriceIDR).toLocaleString('id-ID')}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-gray-400 block">Harga Pasar</span>
-                    <span className="text-gray-200 font-semibold">
-                      Rp {Math.round(currentPrice).toLocaleString('id-ID')}
-                    </span>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-gray-400 block">Untung / Rugi</span>
-                    <span className={`font-bold ${pnlIDR >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
-                      {hideBalance
-                        ? '••••'
-                        : `${pnlIDR >= 0 ? '+' : ''}${pnlPct.toFixed(2)}%`}
-                    </span>
-                  </div>
+                <div className="text-right">
+                  <span className="font-bold text-sm text-white block">{fmt(marketValueIDR)}</span>
+                  <span className={`text-[11px] font-bold ${pnlIDR >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+                    {localHide ? '••••' : `${pnlIDR >= 0 ? '+' : ''}${pnlPct.toFixed(2)}%`}
+                  </span>
                 </div>
               </div>
             );
-          })
-        )}
-      </section>
+          })}
+        </section>
+      )}
 
-      {/* MULTI TRADING EARN (STAKING FLEXIBLE) */}
-      <section className="p-4 rounded-2xl bg-[#151A22] border border-gray-800 space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <PiggyBank className="w-4 h-4 text-amber-400" />
-            <h2 className="text-sm font-bold text-white">Multi Trading Earn (APY 8.5%)</h2>
+      {activeSection === 'EARN' && (
+        <section className="p-4 rounded-2xl bg-[#131822] border border-gray-800 space-y-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <span className="text-xs text-gray-400 block">Total Saldo Staking</span>
+              <span className="text-lg font-extrabold text-white">{fmt(earnBalanceIDR)}</span>
+            </div>
+            <span className="px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-400 text-xs font-bold">APY 8.5%</span>
           </div>
-          <span className="text-xs font-bold text-amber-400">{fmt(earnBalanceIDR)}</span>
-        </div>
-
-        <div className="flex gap-2">
           <input
             type="number"
             value={earnAmount}
             onChange={(e) => setEarnAmount(e.target.value)}
-            placeholder="Nominal IDR ke Earn"
-            className="w-2/3 px-3 py-2 rounded-xl bg-[#0E1217] border border-gray-700 text-xs text-white outline-none"
+            placeholder="Nominal IDR ke Staking"
+            className="w-full px-3.5 py-3 rounded-xl bg-[#0B0E14] border border-gray-800 text-xs text-white outline-none"
           />
           <button
             onClick={() => {
@@ -177,50 +256,33 @@ export default function WalletPage() {
               setEarnMsg(res.message);
               if (res.success) setEarnAmount('');
             }}
-            className="w-1/3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs"
+            className="w-full py-3 rounded-xl bg-blue-600 text-white font-bold text-xs"
           >
-            Simpan
+            Mulai Staking Sekarang
           </button>
-        </div>
-        {earnMsg && <p className="text-[11px] text-emerald-400">{earnMsg}</p>}
-      </section>
+          {earnMsg && <p className="text-xs text-emerald-400">{earnMsg}</p>}
+        </section>
+      )}
 
-      
-
-      {/* RIWAYAT TRANSAKSI */}
-      <section className="space-y-2.5">
-        <div className="flex items-center gap-2">
-          <History className="w-4 h-4 text-cyan-400" />
-          <h2 className="text-sm font-bold text-white">Riwayat Transaksi</h2>
-        </div>
-
-        <div className="space-y-2">
-          {transactions.slice(0, 15).map((tx) => (
-            <div key={tx.id} className="p-3 rounded-xl bg-[#151A22] border border-gray-800 flex items-center justify-between text-xs">
-              <div>
-                <span className="font-bold text-white">
-                  {tx.type} • {tx.asset}
-                </span>
-                <span className="block text-[10px] text-gray-500 mt-0.5">{tx.timestamp}</span>
+      {activeSection === 'HISTORY' && (
+        <section className="space-y-2">
+          {transactions.length === 0 ? (
+            <p className="text-xs text-gray-500 text-center py-6 bg-[#131822] rounded-2xl border border-gray-800">Belum ada riwayat transaksi.</p>
+          ) : (
+            transactions.slice(0, 20).map((tx) => (
+              <div key={tx.id} className="p-3.5 rounded-2xl bg-[#131822] border border-gray-800 flex items-center justify-between text-xs">
+                <div>
+                  <span className="font-bold text-white block">{tx.type} • {tx.asset}</span>
+                  <span className="text-[10px] text-gray-500">{tx.timestamp}</span>
+                </div>
+                <span className="font-bold text-gray-200">{fmt(tx.totalIDR)}</span>
               </div>
-              <div className="text-right">
-                <span className="font-bold text-gray-200 block">{fmt(tx.totalIDR)}</span>
-                
-                  </span>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
+            ))
+          )}
+        </section>
+      )}
 
-      <PinModal
-        isOpen={pinOpen}
-        onClose={() => setPinOpen(false)}
-        onSuccess={() => exportWallet()}
-        title="Verifikasi PIN Export Key"
-      />
+      <PinModal isOpen={pinOpen} onClose={() => setPinOpen(false)} onSuccess={() => exportWallet()} title="Verifikasi PIN Export Key" />
     </div>
   );
 }
-
