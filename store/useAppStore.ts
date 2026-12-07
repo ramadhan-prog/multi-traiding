@@ -106,26 +106,7 @@ export const useAppStore = create<AppState>()(
       earnBalanceIDR: 0,
 
       holdings: {},
-        NVDA: {
-          symbol: 'NVDA',
-          name: 'NVIDIA Corp.',
-          category: 'stock',
-          qty: 0.5,
-          avgBuyPriceIDR: 2100000
-        }
-      },
-
-      transactions: [
-        {
-          id: 'tx-init-1',
-          type: 'DEPOSIT',
-          asset: 'IDR',
-          amount: 5000000,
-          totalIDR: 5000000,
-          feeIDR: 0,
-          timestamp: new Date().toLocaleString('id-ID')
-        }
-      ],
+      transactions: [],
 
       futuresPositions: [],
       priceAlerts: [
