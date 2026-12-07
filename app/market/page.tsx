@@ -290,7 +290,6 @@ function MarketContent() {
               {txLoading && <Loader2 className="w-4 h-4 animate-spin" />}
               {tradeSide === 'BUY' ? `Beli ${selectedAsset.symbol} Sekarang` : `Jual ${selectedAsset.symbol} Sekarang`}
             </button>
-          </div>
         </div>
       ) : (
         <div className="space-y-2.5">
