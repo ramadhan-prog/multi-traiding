@@ -4,6 +4,7 @@ import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { usePrivy, useWallets } from '@privy-io/react-auth';
+import { parseEther } from 'viem';
 import {
   Bell,
   Gift,
@@ -31,7 +32,8 @@ import {
   DEV_COINS,
   STOCK_LIST,
   IDR_PER_USD,
-  BNB_PRICE_IDR
+  BNB_PRICE_IDR,
+  getWalletClient
 } from '@/lib/contracts';
 import PinModal from '@/components/PinModal';
 
@@ -65,6 +67,11 @@ export default function HomePage() {
 
   const [amountInput, setAmountInput] = useState('');
   const [transferTo, setTransferTo] = useState('');
+  const [payChannel, setPayChannel] = useState<'QRIS' | 'BANK' | 'EWALLET'>('QRIS');
+  const [payProvider, setPayProvider] = useState('QRIS Instan');
+  const [destAccount, setDestAccount] = useState('');
+  const [txHashLink, setTxHashLink] = useState('');
+  const [isProcessingPay, setIsProcessingPay] = useState(false);
   const [alertSymbol, setAlertSymbol] = useState('DSM');
   const [alertPrice, setAlertPrice] = useState('');
   const [feedbackMsg, setFeedbackMsg] = useState('');
@@ -429,23 +436,123 @@ export default function HomePage() {
       )}
       {(activeModal === 'DEPOSIT' || activeModal === 'WITHDRAW' || activeModal === 'TRANSFER') && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-t-3xl bg-[#12161C] border-t border-gray-800 p-5 space-y-4">
+          <div className="w-full max-w-md rounded-t-3xl bg-[#12161C] border-t border-gray-800 p-5 space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between">
               <h3 className="font-bold text-base text-white">
                 {activeModal === 'DEPOSIT'
                   ? 'Deposit Saldo IDR'
                   : activeModal === 'WITHDRAW'
-                  ? 'Tarik Saldo IDR'
-                  : 'Transfer Antar Pengguna'}
+                  ? 'Tarik Dana (Bank & E-Wallet)'
+                  : 'Kirim Kripto ke Dompet Lain (BSC)'}
               </h3>
-              <button onClick={() => setActiveModal(null)} className="p-1.5 rounded-full bg-gray-800 text-gray-400">
+              <button
+                onClick={() => {
+                  setActiveModal(null);
+                  setTxHashLink('');
+                  setFeedbackMsg('');
+                }}
+                className="p-1.5 rounded-full bg-gray-800 text-gray-400"
+              >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
+            {activeModal === 'DEPOSIT' && (
+              <div className="space-y-3">
+                <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[#0B0E14] border border-gray-800">
+                  {[
+                    { id: 'QRIS', label: 'QRIS', def: 'QRIS Instan' },
+                    { id: 'BANK', label: 'Bank VA', def: 'BCA Virtual Account' },
+                    { id: 'EWALLET', label: 'E-Wallet', def: 'DANA' }
+                  ].map((ch) => (
+                    <button
+                      key={ch.id}
+                      onClick={() => {
+                        setPayChannel(ch.id as any);
+                        setPayProvider(ch.def);
+                      }}
+                      className={`py-2 rounded-lg text-xs font-bold transition ${
+                        payChannel === ch.id ? 'bg-blue-600 text-white' : 'text-gray-400'
+                      }`}
+                    >
+                      {ch.label}
+                    </button>
+                  ))}
+                </div>
+
+                {payChannel === 'BANK' && (
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {['BCA', 'BRI', 'Mandiri', 'BNI'].map((bank) => (
+                      <button
+                        key={bank}
+                        onClick={() => setPayProvider(`${bank} Virtual Account`)}
+                        className={`py-2 rounded-xl text-xs font-bold border ${
+                          payProvider.startsWith(bank)
+                            ? 'bg-blue-600/20 border-blue-500 text-blue-400'
+                            : 'bg-[#181E27] border-gray-800 text-gray-300'
+                        }`}
+                      >
+                        {bank}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {payChannel === 'EWALLET' && (
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {['DANA', 'OVO', 'GoPay', 'ShopeePay'].map((ew) => (
+                      <button
+                        key={ew}
+                        onClick={() => setPayProvider(ew)}
+                        className={`py-2 rounded-xl text-xs font-bold border ${
+                          payProvider === ew
+                            ? 'bg-blue-600/20 border-blue-500 text-blue-400'
+                            : 'bg-[#181E27] border-gray-800 text-gray-300'
+                        }`}
+                      >
+                        {ew}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+            {activeModal === 'WITHDRAW' && (
+              <div className="space-y-3">
+                <div>
+                  <label className="text-xs text-gray-400 block mb-1.5">Pilih Bank / E-Wallet Tujuan</label>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {['BCA', 'BRI', 'Mandiri', 'BNI', 'DANA', 'OVO', 'GoPay', 'ShopeePay'].map((dest) => (
+                      <button
+                        key={dest}
+                        onClick={() => setPayProvider(dest)}
+                        className={`py-2 rounded-xl text-xs font-bold border ${
+                          payProvider === dest
+                            ? 'bg-emerald-600/20 border-emerald-500 text-emerald-400'
+                            : 'bg-[#181E27] border-gray-800 text-gray-300'
+                        }`}
+                      >
+                        {dest}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <label className="text-xs text-gray-400 block mb-1">Nomor Rekening / Nomor HP E-Wallet</label>
+                  <input
+                    type="text"
+                    value={destAccount}
+                    onChange={(e) => setDestAccount(e.target.value)}
+                    placeholder="Contoh: 081234567890 atau 1234567890"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#181E27] border border-gray-700 text-sm text-white outline-none"
+                  />
+                </div>
+              </div>
+            )}
+
             {activeModal === 'TRANSFER' && (
               <div>
-                <label className="text-xs text-gray-400 block mb-1">Alamat Tujuan (0x...)</label>
+                <label className="text-xs text-gray-400 block mb-1">Alamat Dompet Tujuan (BEP-20 / 0x...)</label>
                 <input
                   type="text"
                   value={transferTo}
@@ -462,45 +569,127 @@ export default function HomePage() {
                 type="number"
                 value={amountInput}
                 onChange={(e) => setAmountInput(e.target.value)}
-                placeholder="Contoh: 500000"
+                placeholder="Contoh: 100000"
                 className="w-full px-3.5 py-2.5 rounded-xl bg-[#181E27] border border-gray-700 text-sm text-white outline-none"
               />
               {activeModal === 'TRANSFER' && (
-                <p className="text-[11px] text-gray-400 mt-1">Biaya layanan transfer: 0,1% (otomatis ke Treasury)</p>
+                <p className="text-[11px] text-gray-400 mt-1">
+                  Estimasi kirim: {(Number(amountInput || 0) / BNB_PRICE_IDR).toFixed(5)} BNB (On-Chain BSC)
+                </p>
               )}
               {activeModal === 'WITHDRAW' && (
                 <p className="text-[11px] text-gray-400 mt-1">Biaya admin penarikan: Rp 2.500</p>
               )}
             </div>
 
-            {feedbackMsg && <p className="text-xs text-blue-400 font-medium">{feedbackMsg}</p>}
-
+            {feedbackMsg && (
+              <div className="p-3 rounded-xl bg-blue-500/10 border border-blue-500/30 space-y-1">
+                <p className="text-xs text-blue-300 font-medium">{feedbackMsg}</p>
+                {txHashLink && (
+                  <a
+                    href={txHashLink}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-[11px] text-emerald-400 underline block"
+                  >
+                    Lihat Bukti Transaksi di BscScan ↗
+                  </a>
+                )}
+              </div>
+            )}
             <button
-              onClick={() => {
+              disabled={isProcessingPay}
+              onClick={async () => {
                 const nominal = Number(amountInput);
                 if (!nominal || nominal <= 0) return setFeedbackMsg('Masukkan nominal yang valid.');
+                setTxHashLink('');
+
                 if (activeModal === 'DEPOSIT') {
-                  depositIDR(nominal);
-                  setFeedbackMsg('Deposit berhasil ditambahkan!');
-                  setTimeout(() => setActiveModal(null), 1000);
+                  setIsProcessingPay(true);
+                  try {
+                    const res = await fetch('/api/payment', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        action: 'DEPOSIT',
+                        method: payChannel,
+                        provider: payProvider,
+                        amountIDR: nominal
+                      })
+                    });
+                    const data = await res.json();
+                    if (!data.success) {
+                      setFeedbackMsg(data.message);
+                    } else {
+                      depositIDR(nominal);
+                      setFeedbackMsg(`[${payProvider}] Kode: ${data.paymentCode.slice(0, 18)}... • Saldo Rp ${nominal.toLocaleString('id-ID')} masuk!`);
+                      setTimeout(() => setActiveModal(null), 1800);
+                    }
+                  } catch {
+                    setFeedbackMsg('Gagal terhubung ke server pembayaran.');
+                  } finally {
+                    setIsProcessingPay(false);
+                  }
                 } else if (activeModal === 'WITHDRAW') {
-                  requirePinThen(() => {
-                    const res = withdrawIDR(nominal);
-                    setFeedbackMsg(res.message);
-                    if (res.success) setTimeout(() => setActiveModal(null), 1000);
+                  if (!destAccount || destAccount.length < 5) {
+                    return setFeedbackMsg('Masukkan nomor rekening atau nomor E-Wallet tujuan.');
+                  }
+                  requirePinThen(async () => {
+                    setIsProcessingPay(true);
+                    try {
+                      const res = withdrawIDR(nominal);
+                      if (!res.success) {
+                        setFeedbackMsg(res.message);
+                      } else {
+                        await fetch('/api/payment', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            action: 'WITHDRAW',
+                            provider: payProvider,
+                            accountNumber: destAccount,
+                            amountIDR: nominal
+                          })
+                        });
+                        setFeedbackMsg(`Penarikan Rp ${nominal.toLocaleString('id-ID')} ke ${payProvider} (${destAccount}) diproses!`);
+                        setTimeout(() => setActiveModal(null), 1800);
+                      }
+                    } finally {
+                      setIsProcessingPay(false);
+                    }
                   });
                 } else if (activeModal === 'TRANSFER') {
-                  if (!transferTo.startsWith('0x')) return setFeedbackMsg('Alamat 0x tidak valid.');
-                  requirePinThen(() => {
-                    const res = transferAsset(transferTo, nominal);
-                    setFeedbackMsg(res.message);
-                    if (res.success) setTimeout(() => setActiveModal(null), 1000);
+                  if (!transferTo.startsWith('0x') || transferTo.length < 40) {
+                    return setFeedbackMsg('Alamat dompet 0x tujuan tidak valid.');
+                  }
+                  requirePinThen(async () => {
+                    setIsProcessingPay(true);
+                    try {
+                      if (authenticated && wallets[0]) {
+                        const provider = await wallets[0].getEthereumProvider();
+                        const walletClient = getWalletClient(provider);
+                        const [account] = await walletClient.getAddresses();
+                        const bnbValue = (nominal / BNB_PRICE_IDR).toFixed(6);
+                        const hash = await walletClient.sendTransaction({
+                          account,
+                          to: transferTo as `0x${string}`,
+                          value: parseEther(bnbValue)
+                        });
+                        setTxHashLink(`${bscBase}${hash}`);
+                      }
+                      const res = transferAsset(transferTo, nominal);
+                      setFeedbackMsg(res.message);
+                    } catch (err: any) {
+                      setFeedbackMsg(err?.shortMessage || err?.message || 'Transfer on-chain dibatalkan / gagal.');
+                    } finally {
+                      setIsProcessingPay(false);
+                    }
                   });
                 }
               }}
-              className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-500 font-bold text-sm text-white"
+              className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm"
             >
-              Konfirmasi
+              {isProcessingPay ? 'Memproses...' : 'Konfirmasi Transaksi'}
             </button>
           </div>
         </div>
