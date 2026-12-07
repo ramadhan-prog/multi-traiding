@@ -124,7 +124,7 @@ export default function WalletPage() {
             <div className="w-11 h-11 rounded-2xl bg-[#1C2436] border border-gray-700/70 flex items-center justify-center text-amber-400">
               <PiggyBank className="w-5 h-5" />
             </div>
-            <span className="text-[11px] font-semibold text-gray-200">Staking</span>
+            <span className="text-[11px] font-semibold text-gray-200">Earn</span>
           </button>
 
           <button onClick={() => setActiveSection('HISTORY')} className="flex flex-col items-center gap-1.5">
@@ -138,7 +138,7 @@ export default function WalletPage() {
       <div className="flex border-b border-gray-800 text-xs font-bold">
         {[
           { id: 'ASSETS', label: `Aset Saya (${holdingList.length + 3})` },
-          { id: 'EARN', label: 'Triv Staking' },
+          { id: 'EARN', label: 'Multi Earn' },
           { id: 'HISTORY', label: 'Mutasi' }
         ].map((tab) => (
           <button
@@ -236,7 +236,7 @@ export default function WalletPage() {
         <section className="p-4 rounded-2xl bg-[#131822] border border-gray-800 space-y-3">
           <div className="flex items-center justify-between">
             <div>
-              <span className="text-xs text-gray-400 block">Total Saldo Staking</span>
+              <span className="text-xs text-gray-400 block">Total Saldo Earn</span>
               <span className="text-lg font-extrabold text-white">{fmt(earnBalanceIDR)}</span>
             </div>
             <span className="px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-400 text-xs font-bold">APY 8.5%</span>
@@ -245,7 +245,7 @@ export default function WalletPage() {
             type="number"
             value={earnAmount}
             onChange={(e) => setEarnAmount(e.target.value)}
-            placeholder="Nominal IDR ke Staking"
+            placeholder="Nominal IDR ke Earn"
             className="w-full px-3.5 py-3 rounded-xl bg-[#0B0E14] border border-gray-800 text-xs text-white outline-none"
           />
           <button
@@ -258,7 +258,7 @@ export default function WalletPage() {
             }}
             className="w-full py-3 rounded-xl bg-blue-600 text-white font-bold text-xs"
           >
-            Mulai Staking Sekarang
+            Mulai Earn Sekarang
           </button>
           {earnMsg && <p className="text-xs text-emerald-400">{earnMsg}</p>}
         </section>
