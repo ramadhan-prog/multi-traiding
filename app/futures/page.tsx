@@ -57,7 +57,7 @@ export default function FuturesPage() {
 
       <div className="rounded-2xl overflow-hidden border border-gray-800 h-[250px] bg-[#151A22]">
         <iframe
-          src={`https://tradingview.com{encodeURIComponent(
+          src={`https://s.tradingview.com{encodeURIComponent(
             selectedPair.tv
           )}&interval=15&theme=dark&style=1&locale=id`}
           className="w-full h-full border-0"
