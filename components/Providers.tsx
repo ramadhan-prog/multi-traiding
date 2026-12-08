@@ -7,7 +7,6 @@ import { useAppStore } from '@/store/useAppStore';
 import { bsc } from 'viem/chains';
 import { PRIVY_APP_ID } from '@/lib/contracts';
 
-
 function AccountStorageSync() {
   const { ready, authenticated, user } = usePrivy();
 
@@ -39,7 +38,9 @@ export default function Providers({ children }: { children: React.ReactNode }) {
         defaultChain: bsc,
         supportedChains: [bsc],
         embeddedWallets: {
-          createOnLogin: 'users-without-wallets'
+          ethereum: {
+            createOnLogin: 'users-without-wallets'
+          }
         }
       }}
     >
@@ -48,4 +49,3 @@ export default function Providers({ children }: { children: React.ReactNode }) {
     </PrivyProvider>
   );
 }
-

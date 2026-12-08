@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { usePrivy, useWallets } from '@privy-io/react-auth';
@@ -68,10 +68,11 @@ export default function HomePage() {
 
   const [amountInput, setAmountInput] = useState('');
   const [transferTo, setTransferTo] = useState('');
-  const [payChannel, setPayChannel] = useState<'QRIS' | 'BANK' | 'EWALLET'>('QRIS');
+  const [payChannel, setPayChannel] = useState<'QRIS' | 'BANK' | 'EWALLET' | 'CRYPTO'>('QRIS');
   const [payProvider, setPayProvider] = useState('QRIS Instan');
   const [destAccount, setDestAccount] = useState('');
   const [cryptoTxHash, setCryptoTxHash] = useState('');
+  const [paymentDetail, setPaymentDetail] = useState<any>(null);
   useEffect(() => {
     if (!paymentDetail || activeModal !== 'DEPOSIT') return;
     const interval = setInterval(async () => {
@@ -95,7 +96,6 @@ export default function HomePage() {
   }, [paymentDetail, activeModal]);
 
   const [txHashLink, setTxHashLink] = useState('');
-  const [paymentDetail, setPaymentDetail] = useState<any>(null);
   const [isProcessingPay, setIsProcessingPay] = useState(false);
   const [alertSymbol, setAlertSymbol] = useState('DSM');
   const [alertPrice, setAlertPrice] = useState('');
@@ -821,7 +821,7 @@ export default function HomePage() {
                           to: transferTo as `0x${string}`,
                           value: parseEther(bnbValue)
                         });
-                        setTxHashLink(`${bscBase}${hash}`);
+                        setTxHashLink(`${"https://bscscan.com"}${hash}`);
                       }
                       const res = transferAsset(transferTo, nominal);
                       if (res.success) await dispatchCreatorFeeSplit(nominal * 0.001, authenticated ? wallets[0] : undefined);

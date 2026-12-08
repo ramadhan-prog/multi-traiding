@@ -349,7 +349,7 @@ function MarketContent() {
 
           {(() => {
             const rawHolding = holdings[selectedAsset.symbol] ?? holdings[selectedAsset.symbol.toUpperCase()];
-            const qty = typeof rawHolding === 'number' ? rawHolding : Number(rawHolding?.amount || 0);
+            const qty = typeof rawHolding === 'number' ? rawHolding : Number((rawHolding as any)?.amount || 0);
             const safePrice = Number(selectedAsset.priceIDR || 0);
             const valIDR = qty * safePrice;
             return (
