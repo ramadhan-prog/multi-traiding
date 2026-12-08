@@ -72,6 +72,7 @@ export default function HomePage() {
   const [payProvider, setPayProvider] = useState('QRIS Instan');
   const [destAccount, setDestAccount] = useState('');
   const [cryptoTxHash, setCryptoTxHash] = useState('');
+  const [accInput, setAccInput] = useState('');
   const [paymentDetail, setPaymentDetail] = useState<any>(null);
   useEffect(() => {
     if (!paymentDetail || activeModal !== 'DEPOSIT') return;
@@ -264,15 +265,19 @@ export default function HomePage() {
                     } else {
                       const waHost = "wa" + ".me/6285251336081?text=";
                       const waUrl = "https://" + waHost + encodeURIComponent(`Halo Admin danz store, saya sudah transfer deposit Rp ${nominal.toLocaleString("id-ID")} via ${payChannel === "QRIS" ? "QRIS" : payProvider} (Ref: ${data.refId})`);
-                      setPaymentDetail({
-                        channel: payChannel,
-                        provider: payProvider,
-                        amount: nominal,
-                        refId: data.refId,
-                        qrString: data.qrString,
-                        vaNumber: data.paymentCode,
-                        paymentUrl: waUrl
-                      });
+                      const botLink = ["https:", "", "t.me", "danz_antrean_bot?start=" + data.refId].join("/");
+                        const adminLink = ["https:", "", "t.me", "+6285251336081"].join("/");
+                        setPaymentDetail({
+                          channel: payChannel,
+                          provider: payProvider,
+                          amount: data.totalAmount || nominal,
+                          uniqueCode: data.uniqueCode || 0,
+                          refId: data.refId,
+                          qrString: data.qrString,
+                          vaNumber: data.paymentCode,
+                          botUrl: botLink,
+                          adminUrl: adminLink
+                        });
                       setFeedbackMsg(data.message);
                     }
                   } catch (err: any) {
