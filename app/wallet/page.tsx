@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState } from 'react';
-import Link from 'next/link';
 import { usePrivy } from '@privy-io/react-auth';
 import {
   ArrowDownLeft,
@@ -11,7 +10,9 @@ import {
   KeyRound,
   Eye,
   EyeOff,
-  Wallet
+  Wallet,
+  ExternalLink,
+  Loader2
 } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import {
@@ -33,15 +34,24 @@ export default function WalletPage() {
     holdings,
     transactions,
     stakeToEarn,
-    unstakeFromEarn
+    unstakeFromEarn,
+    depositIDR,
+    withdrawIDR
   } = useAppStore();
 
   const [localHide, setLocalHide] = useState(hideBalance);
-  const [activeSection, setActiveSection] = useState<'ASSETS' | 'EARN' | 'HISTORY'>('ASSETS');
+  const [activeSection, setActiveSection] = useState<'ASSETS' | 'EARN' | 'HISTORY' | 'DEPOSIT' | 'WITHDRAW'>('ASSETS');
   const [earnAmount, setEarnAmount] = useState('');
   const [earnMode, setEarnMode] = useState<'STAKE' | 'UNSTAKE'>('STAKE');
   const [earnMsg, setEarnMsg] = useState('');
-  const [pinOpen, setPinOpen] = useState(false);
+  const [pinMode, setPinMode] = useState<'EXPORT' | 'WITHDRAW' | null>(null);
+
+  const [txAmount, setTxAmount] = useState('');
+  const [payMethod, setPayMethod] = useState<'QRIS' | 'VA'>('QRIS');
+  const [bankProvider, setBankProvider] = useState<'BCA' | 'MANDIRI'>('BCA');
+  const [accountNumber, setAccountNumber] = useState('');
+  const [loadingTx, setLoadingTx] = useState(false);
+  const [txFeedback, setTxFeedback] = useState<{ ok: boolean; msg: string; url?: string } | null>(null);
 
   const fmt = (val: number) =>
     localHide ? 'Rp •••••••' : 'Rp ' + Math.round(val || 0).toLocaleString('id-ID');
@@ -51,11 +61,7 @@ export default function WalletPage() {
   const totalInvestmentIDR = holdingList.reduce((acc, item) => {
     const devMatch = DEV_COINS.find((c) => c.symbol === item.symbol);
     const stockMatch = STOCK_LIST.find((s) => s.symbol === item.symbol);
-    const currentPrice = devMatch
-      ? devMatch.priceIDR
-      : stockMatch
-      ? stockMatch.priceIDR
-      : item.avgBuyPriceIDR;
+    const currentPrice = devMatch ? devMatch.priceIDR : stockMatch ? stockMatch.priceIDR : item.avgBuyPriceIDR;
     return acc + item.qty * (currentPrice || 0);
   }, 0);
 
@@ -65,6 +71,64 @@ export default function WalletPage() {
     (bnbBalance || 0) * BNB_PRICE_IDR +
     (earnBalanceIDR || 0) +
     totalInvestmentIDR;
+
+  const handleDeposit = async () => {
+    const val = Number(txAmount);
+    if (!val || val < 15000) {
+      setTxFeedback({ ok: false, msg: 'Minimal deposit adalah Rp 15.000.' });
+      return;
+    }
+    setLoadingTx(true);
+    setTxFeedback(null);
+    try {
+      const res = await fetch('/api/payment', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'DEPOSIT', method: payMethod, provider: bankProvider, amountIDR: val })
+      });
+      const data = await res.json();
+      if (data.success) {
+        depositIDR(val);
+        setTxFeedback({
+          ok: true,
+          msg: 'Tagihan berhasil dibuat! Klik tombol di bawah untuk membayar via Duitku Sandbox.',
+          url: data.paymentUrl
+        });
+        setTxAmount('');
+      } else {
+        setTxFeedback({ ok: false, msg: data.message || 'Gagal membuat tagihan.' });
+      }
+    } catch {
+      setTxFeedback({ ok: false, msg: 'Gagal menghubungi server pembayaran.' });
+    } finally {
+      setLoadingTx(false);
+    }
+  };
+  const executeWithdraw = async () => {
+    const val = Number(txAmount);
+    setLoadingTx(true);
+    setTxFeedback(null);
+    try {
+      const res = await fetch('/api/payment', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'WITHDRAW', method: 'BANK', provider: bankProvider, accountNumber, amountIDR: val })
+      });
+      const data = await res.json();
+      if (data.success) {
+        const wdRes = withdrawIDR(val);
+        setTxFeedback({ ok: wdRes.success, msg: wdRes.success ? `Penarikan berhasil diproses (Ref: ${data.refId}).` : wdRes.message });
+        if (wdRes.success) { setTxAmount(''); setAccountNumber(''); }
+      } else {
+        setTxFeedback({ ok: false, msg: data.message || 'Penarikan ditolak server.' });
+      }
+    } catch {
+      setTxFeedback({ ok: false, msg: 'Gagal menghubungi server.' });
+    } finally {
+      setLoadingTx(false);
+    }
+  };
+
   return (
     <div className="p-4 max-w-md mx-auto space-y-5 pb-24 text-white">
       <div className="flex items-center justify-between">
@@ -78,10 +142,7 @@ export default function WalletPage() {
           </div>
         </div>
         {authenticated && (
-          <button
-            onClick={() => setPinOpen(true)}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#151A25] border border-gray-800 text-amber-400 text-[11px] font-semibold"
-          >
+          <button onClick={() => setPinMode('EXPORT')} className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#151A25] border border-gray-800 text-amber-400 text-[11px] font-semibold">
             <KeyRound className="w-3.5 h-3.5" /> Key
           </button>
         )}
@@ -91,16 +152,11 @@ export default function WalletPage() {
         <div>
           <div className="flex items-center justify-between">
             <span className="text-xs text-blue-200/70 font-medium">Estimasi Total Nilai Aset</span>
-            <button
-              onClick={() => setLocalHide(!localHide)}
-              className="p-1.5 rounded-lg bg-white/5 text-gray-300"
-            >
+            <button onClick={() => setLocalHide(!localHide)} className="p-1.5 rounded-lg bg-white/5 text-gray-300">
               {localHide ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
           </div>
-          <p className="text-2xl font-extrabold text-white tracking-tight mt-1">
-            {fmt(totalPortfolioIDR)}
-          </p>
+          <p className="text-2xl font-extrabold text-white tracking-tight mt-1">{fmt(totalPortfolioIDR)}</p>
           <div className="flex items-center gap-2 mt-1.5 text-[11px] text-gray-400">
             <span>Tersedia (IDR):</span>
             <span className="text-emerald-400 font-bold">{fmt(idrBalance)}</span>
@@ -108,27 +164,24 @@ export default function WalletPage() {
         </div>
 
         <div className="grid grid-cols-4 gap-2 pt-1">
-          <Link href="/" className="flex flex-col items-center gap-1.5">
+          <button onClick={() => { setActiveSection('DEPOSIT'); setTxFeedback(null); }} className="flex flex-col items-center gap-1.5">
             <div className="w-11 h-11 rounded-2xl bg-blue-600 flex items-center justify-center shadow-lg shadow-blue-600/25">
               <ArrowDownLeft className="w-5 h-5 text-white" />
             </div>
             <span className="text-[11px] font-semibold text-gray-200">Deposit</span>
-          </Link>
-
-          <Link href="/" className="flex flex-col items-center gap-1.5">
+          </button>
+          <button onClick={() => { setActiveSection('WITHDRAW'); setTxFeedback(null); }} className="flex flex-col items-center gap-1.5">
             <div className="w-11 h-11 rounded-2xl bg-[#1C2436] border border-gray-700/70 flex items-center justify-center">
               <ArrowUpRight className="w-5 h-5 text-blue-400" />
             </div>
             <span className="text-[11px] font-semibold text-gray-200">Tarik</span>
-          </Link>
-
+          </button>
           <button onClick={() => setActiveSection('EARN')} className="flex flex-col items-center gap-1.5">
             <div className="w-11 h-11 rounded-2xl bg-[#1C2436] border border-gray-700/70 flex items-center justify-center text-amber-400">
               <PiggyBank className="w-5 h-5" />
             </div>
             <span className="text-[11px] font-semibold text-gray-200">Earn</span>
           </button>
-
           <button onClick={() => setActiveSection('HISTORY')} className="flex flex-col items-center gap-1.5">
             <div className="w-11 h-11 rounded-2xl bg-[#1C2436] border border-gray-700/70 flex items-center justify-center text-cyan-400">
               <History className="w-5 h-5" />
@@ -137,21 +190,80 @@ export default function WalletPage() {
           </button>
         </div>
       </section>
+
+      {activeSection === 'DEPOSIT' && (
+        <section className="p-4 rounded-2xl bg-[#131822] border border-blue-500/30 space-y-3.5">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-bold text-white">Deposit Rupiah (Duitku)</h2>
+            <button onClick={() => setActiveSection('ASSETS')} className="text-xs text-gray-400">Tutup</button>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <button onClick={() => setPayMethod('QRIS')} className={`py-2 rounded-xl text-xs font-bold border ${payMethod === 'QRIS' ? 'bg-blue-600/20 border-blue-500 text-blue-400' : 'bg-[#0B0E14] border-gray-800 text-gray-400'}`}>QRIS Otomatis</button>
+            <button onClick={() => setPayMethod('VA')} className={`py-2 rounded-xl text-xs font-bold border ${payMethod === 'VA' ? 'bg-blue-600/20 border-blue-500 text-blue-400' : 'bg-[#0B0E14] border-gray-800 text-gray-400'}`}>Virtual Account</button>
+          </div>
+          {payMethod === 'VA' && (
+            <div className="grid grid-cols-2 gap-2">
+              {(['BCA', 'MANDIRI'] as const).map((b) => (
+                <button key={b} onClick={() => setBankProvider(b)} className={`py-2 rounded-xl text-xs font-bold border ${bankProvider === b ? 'bg-emerald-600/20 border-emerald-500 text-emerald-400' : 'bg-[#0B0E14] border-gray-800 text-gray-400'}`}>VA {b}</button>
+              ))}
+            </div>
+          )}
+          <input type="number" value={txAmount} onChange={(e) => setTxAmount(e.target.value)} placeholder="Nominal Deposit (Min. Rp 15.000)" className="w-full px-3.5 py-3 rounded-xl bg-[#0B0E14] border border-gray-800 text-xs text-white outline-none" />
+          <button onClick={handleDeposit} disabled={loadingTx} className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center justify-center gap-2">
+            {loadingTx ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Buat Tagihan Deposit'}
+          </button>
+          {txFeedback && (
+            <div className={`p-3 rounded-xl text-xs space-y-2 ${txFeedback.ok ? 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-300' : 'bg-red-500/10 border border-red-500/30 text-red-300'}`}>
+              <p>{txFeedback.msg}</p>
+              {txFeedback.url && (
+                <a href={txFeedback.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600 text-white font-bold">
+                  Buka Halaman Bayar Duitku <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+      {activeSection === 'WITHDRAW' && (
+        <section className="p-4 rounded-2xl bg-[#131822] border border-emerald-500/30 space-y-3.5">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-bold text-white">Tarik Saldo IDR</h2>
+            <button onClick={() => setActiveSection('ASSETS')} className="text-xs text-gray-400">Tutup</button>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            {(['BCA', 'MANDIRI'] as const).map((b) => (
+              <button key={b} onClick={() => setBankProvider(b)} className={`py-2 rounded-xl text-xs font-bold border ${bankProvider === b ? 'bg-blue-600/20 border-blue-500 text-blue-400' : 'bg-[#0B0E14] border-gray-800 text-gray-400'}`}>Bank {b}</button>
+            ))}
+          </div>
+          <input type="text" value={accountNumber} onChange={(e) => setAccountNumber(e.target.value)} placeholder="Nomor Rekening Tujuan" className="w-full px-3.5 py-3 rounded-xl bg-[#0B0E14] border border-gray-800 text-xs text-white outline-none" />
+          <input type="number" value={txAmount} onChange={(e) => setTxAmount(e.target.value)} placeholder="Nominal Penarikan (Min. Rp 15.000)" className="w-full px-3.5 py-3 rounded-xl bg-[#0B0E14] border border-gray-800 text-xs text-white outline-none" />
+          <button
+            onClick={() => {
+              const val = Number(txAmount);
+              if (!accountNumber || accountNumber.length < 5) return setTxFeedback({ ok: false, msg: 'Masukkan nomor rekening valid.' });
+              if (!val || val < 15000) return setTxFeedback({ ok: false, msg: 'Minimal penarikan Rp 15.000.' });
+              setPinMode('WITHDRAW');
+            }}
+            disabled={loadingTx}
+            className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-2"
+          >
+            {loadingTx ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Konfirmasi Penarikan'}
+          </button>
+          {txFeedback && (
+            <div className={`p-3 rounded-xl text-xs ${txFeedback.ok ? 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-300' : 'bg-red-500/10 border border-red-500/30 text-red-300'}`}>
+              <p>{txFeedback.msg}</p>
+            </div>
+          )}
+        </section>
+      )}
+
       <div className="flex border-b border-gray-800 text-xs font-bold">
         {[
           { id: 'ASSETS', label: `Aset Saya (${holdingList.length + 3})` },
           { id: 'EARN', label: 'Multi Earn' },
           { id: 'HISTORY', label: 'Mutasi' }
         ].map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveSection(tab.id as any)}
-            className={`flex-1 py-2.5 text-center border-b-2 transition ${
-              activeSection === tab.id
-                ? 'border-blue-500 text-blue-400'
-                : 'border-transparent text-gray-400'
-            }`}
-          >
+          <button key={tab.id} onClick={() => setActiveSection(tab.id as any)} className={`flex-1 py-2.5 text-center border-b-2 transition ${activeSection === tab.id ? 'border-blue-500 text-blue-400' : 'border-transparent text-gray-400'}`}>
             {tab.label}
           </button>
         ))}
@@ -162,43 +274,23 @@ export default function WalletPage() {
           <div className="p-3.5 rounded-2xl bg-[#131822] border border-gray-800/90 flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-full bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center font-extrabold text-xs text-emerald-400">IDR</div>
-              <div>
-                <span className="font-bold text-sm text-white block">Rupiah Indonesia</span>
-                <span className="text-[11px] text-gray-400">Saldo Tunai</span>
-              </div>
+              <div><span className="font-bold text-sm text-white block">Rupiah Indonesia</span><span className="text-[11px] text-gray-400">Saldo Tunai</span></div>
             </div>
-            <div className="text-right">
-              <span className="font-bold text-sm text-white block">{fmt(idrBalance)}</span>
-              <span className="text-[11px] text-emerald-400">Tersedia</span>
-            </div>
+            <div className="text-right"><span className="font-bold text-sm text-white block">{fmt(idrBalance)}</span><span className="text-[11px] text-emerald-400">Tersedia</span></div>
           </div>
-
           <div className="p-3.5 rounded-2xl bg-[#131822] border border-gray-800/90 flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-full bg-teal-500/15 border border-teal-500/30 flex items-center justify-center font-extrabold text-xs text-teal-400">USDT</div>
-              <div>
-                <span className="font-bold text-sm text-white block">Tether USD</span>
-                <span className="text-[11px] text-gray-400">{localHide ? '••••' : `${usdtBalance.toFixed(2)} USDT`}</span>
-              </div>
+              <div><span className="font-bold text-sm text-white block">Tether USD</span><span className="text-[11px] text-gray-400">{localHide ? '••••' : `${usdtBalance.toFixed(2)} USDT`}</span></div>
             </div>
-            <div className="text-right">
-              <span className="font-bold text-sm text-white block">{fmt(usdtBalance * IDR_PER_USD)}</span>
-              <span className="text-[11px] text-gray-400">Stablecoin</span>
-            </div>
+            <div className="text-right"><span className="font-bold text-sm text-white block">{fmt(usdtBalance * IDR_PER_USD)}</span><span className="text-[11px] text-gray-400">Stablecoin</span></div>
           </div>
-
           <div className="p-3.5 rounded-2xl bg-[#131822] border border-gray-800/90 flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-full bg-amber-500/15 border border-amber-500/30 flex items-center justify-center font-extrabold text-xs text-amber-400">BNB</div>
-              <div>
-                <span className="font-bold text-sm text-white block">BNB Smart Chain</span>
-                <span className="text-[11px] text-gray-400">{localHide ? '••••' : `${bnbBalance.toFixed(4)} BNB`}</span>
-              </div>
+              <div><span className="font-bold text-sm text-white block">BNB Smart Chain</span><span className="text-[11px] text-gray-400">{localHide ? '••••' : `${bnbBalance.toFixed(4)} BNB`}</span></div>
             </div>
-            <div className="text-right">
-              <span className="font-bold text-sm text-white block">{fmt(bnbBalance * BNB_PRICE_IDR)}</span>
-              <span className="text-[11px] text-gray-400">Gas & Swap</span>
-            </div>
+            <div className="text-right"><span className="font-bold text-sm text-white block">{fmt(bnbBalance * BNB_PRICE_IDR)}</span><span className="text-[11px] text-gray-400">Gas & Swap</span></div>
           </div>
           {holdingList.map((item) => {
             const devMatch = DEV_COINS.find((c) => c.symbol === item.symbol);
@@ -208,75 +300,34 @@ export default function WalletPage() {
             const costBasisIDR = item.qty * item.avgBuyPriceIDR;
             const pnlIDR = marketValueIDR - costBasisIDR;
             const pnlPct = costBasisIDR > 0 ? (pnlIDR / costBasisIDR) * 100 : 0;
-
             return (
               <div key={item.symbol} className="p-3.5 rounded-2xl bg-[#131822] border border-gray-800/90 flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-full bg-blue-500/15 border border-blue-500/30 flex items-center justify-center font-extrabold text-xs text-blue-400">
-                    {item.symbol.slice(0, 4)}
-                  </div>
-                  <div>
-                    <span className="font-bold text-sm text-white block">{item.symbol}</span>
-                    <span className="text-[11px] text-gray-400">
-                      {localHide ? '••••' : `${item.qty.toLocaleString('id-ID', { maximumFractionDigits: 4 })} ${item.symbol}`}
-                    </span>
-                  </div>
+                  <div className="w-9 h-9 rounded-full bg-blue-500/15 border border-blue-500/30 flex items-center justify-center font-extrabold text-xs text-blue-400">{item.symbol.slice(0, 4)}</div>
+                  <div><span className="font-bold text-sm text-white block">{item.symbol}</span><span className="text-[11px] text-gray-400">{localHide ? '••••' : `${item.qty.toLocaleString('id-ID', { maximumFractionDigits: 4 })} ${item.symbol}`}</span></div>
                 </div>
-                <div className="text-right">
-                  <span className="font-bold text-sm text-white block">{fmt(marketValueIDR)}</span>
-                  <span className={`text-[11px] font-bold ${pnlIDR >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
-                    {localHide ? '••••' : `${pnlIDR >= 0 ? '+' : ''}${pnlPct.toFixed(2)}%`}
-                  </span>
-                </div>
+                <div className="text-right"><span className="font-bold text-sm text-white block">{fmt(marketValueIDR)}</span><span className={`text-[11px] font-bold ${pnlIDR >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>{localHide ? '••••' : `${pnlIDR >= 0 ? '+' : ''}${pnlPct.toFixed(2)}%`}</span></div>
               </div>
             );
           })}
         </section>
       )}
-
       {activeSection === 'EARN' && (
         <section className="p-4 rounded-2xl bg-[#131822] border border-gray-800 space-y-3.5">
           <div className="flex items-center justify-between">
-            <div>
-              <span className="text-xs text-gray-400 block">Total Saldo Earn</span>
-              <span className="text-lg font-extrabold text-white">{fmt(earnBalanceIDR)}</span>
-            </div>
+            <div><span className="text-xs text-gray-400 block">Total Saldo Earn</span><span className="text-lg font-extrabold text-white">{fmt(earnBalanceIDR)}</span></div>
             <span className="px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-400 text-xs font-bold">APY 8.5%</span>
           </div>
-
           <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#0B0E14] border border-gray-800">
-            <button
-              onClick={() => { setEarnMode('STAKE'); setEarnMsg(''); setEarnAmount(''); }}
-              className={`py-2 rounded-lg text-xs font-bold transition ${earnMode === 'STAKE' ? 'bg-blue-600 text-white' : 'text-gray-400'}`}
-            >
-              Simpan Earn
-            </button>
-            <button
-              onClick={() => { setEarnMode('UNSTAKE'); setEarnMsg(''); setEarnAmount(''); }}
-              className={`py-2 rounded-lg text-xs font-bold transition ${earnMode === 'UNSTAKE' ? 'bg-emerald-600 text-white' : 'text-gray-400'}`}
-            >
-              Tarik Earn
-            </button>
+            <button onClick={() => { setEarnMode('STAKE'); setEarnMsg(''); setEarnAmount(''); }} className={`py-2 rounded-lg text-xs font-bold transition ${earnMode === 'STAKE' ? 'bg-blue-600 text-white' : 'text-gray-400'}`}>Simpan Earn</button>
+            <button onClick={() => { setEarnMode('UNSTAKE'); setEarnMsg(''); setEarnAmount(''); }} className={`py-2 rounded-lg text-xs font-bold transition ${earnMode === 'UNSTAKE' ? 'bg-emerald-600 text-white' : 'text-gray-400'}`}>Tarik Earn</button>
           </div>
-
           <div className="relative">
-            <input
-              type="number"
-              value={earnAmount}
-              onChange={(e) => setEarnAmount(e.target.value)}
-              placeholder={earnMode === 'STAKE' ? 'Nominal IDR ke Earn' : 'Nominal tarik ke saldo IDR'}
-              className="w-full px-3.5 py-3 pr-16 rounded-xl bg-[#0B0E14] border border-gray-800 text-xs text-white outline-none"
-            />
+            <input type="number" value={earnAmount} onChange={(e) => setEarnAmount(e.target.value)} placeholder={earnMode === 'STAKE' ? 'Nominal IDR ke Earn' : 'Nominal tarik ke saldo IDR'} className="w-full px-3.5 py-3 pr-16 rounded-xl bg-[#0B0E14] border border-gray-800 text-xs text-white outline-none" />
             {earnMode === 'UNSTAKE' && earnBalanceIDR > 0 && (
-              <button
-                onClick={() => setEarnAmount(String(earnBalanceIDR))}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 px-2 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 text-[10px] font-bold"
-              >
-                MAX
-              </button>
+              <button onClick={() => setEarnAmount(String(earnBalanceIDR))} className="absolute right-2.5 top-1/2 -translate-y-1/2 px-2 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 text-[10px] font-bold">MAX</button>
             )}
           </div>
-
           <button
             onClick={() => {
               const val = Number(earnAmount);
@@ -301,7 +352,7 @@ export default function WalletPage() {
             transactions.slice(0, 20).map((tx) => (
               <div key={tx.id} className="p-3.5 rounded-2xl bg-[#131822] border border-gray-800 flex items-center justify-between text-xs">
                 <div>
-                  <span className="font-bold text-white block">{tx.type} • {tx.asset}</span>
+                  <span className="font-bold text-white block">{tx.type} - {tx.asset}</span>
                   <span className="text-[10px] text-gray-500">{tx.timestamp}</span>
                 </div>
                 <span className="font-bold text-gray-200">{fmt(tx.totalIDR)}</span>
@@ -311,7 +362,17 @@ export default function WalletPage() {
         </section>
       )}
 
-      <PinModal isOpen={pinOpen} onClose={() => setPinOpen(false)} onSuccess={() => exportWallet()} title="Verifikasi PIN Export Key" />
+      <PinModal
+        isOpen={pinMode !== null}
+        onClose={() => setPinMode(null)}
+        onSuccess={() => {
+          const mode = pinMode;
+          setPinMode(null);
+          if (mode === 'EXPORT') exportWallet();
+          if (mode === 'WITHDRAW') executeWithdraw();
+        }}
+        title={pinMode === 'WITHDRAW' ? 'Verifikasi PIN Penarikan' : 'Verifikasi PIN Export Key'}
+      />
     </div>
   );
 }
