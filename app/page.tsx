@@ -71,6 +71,28 @@ export default function HomePage() {
   const [payChannel, setPayChannel] = useState<'QRIS' | 'BANK' | 'EWALLET'>('QRIS');
   const [payProvider, setPayProvider] = useState('QRIS Instan');
   const [destAccount, setDestAccount] = useState('');
+  useEffect(() => {
+    if (!paymentDetail || activeModal !== 'DEPOSIT') return;
+    const interval = setInterval(async () => {
+      try {
+        const res = await fetch('/api/payment', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'CHECK_STATUS', refId: paymentDetail.refId })
+        });
+        const data = await res.json();
+        if (data.success && data.paid) {
+          clearInterval(interval);
+          depositIDR(Number(paymentDetail.amount));
+          setFeedbackMsg(`Pembayaran Rp ${Number(paymentDetail.amount).toLocaleString('id-ID')} otomatis terverifikasi!`);
+          setPaymentDetail(null);
+          setTimeout(() => setActiveModal(null), 1800);
+        }
+      } catch {}
+    }, 5000);
+    return () => clearInterval(interval);
+  }, [paymentDetail, activeModal]);
+
   const [txHashLink, setTxHashLink] = useState('');
   const [paymentDetail, setPaymentDetail] = useState<any>(null);
   const [isProcessingPay, setIsProcessingPay] = useState(false);
@@ -639,15 +661,30 @@ export default function HomePage() {
                     )}
                     <button
                       type="button"
-                      onClick={() => {
-                        depositIDR(Number(paymentDetail.amount));
-                        setFeedbackMsg(`Pembayaran Rp ${Number(paymentDetail.amount).toLocaleString("id-ID")} berhasil diverifikasi! Saldo bertambah.`);
-                        setPaymentDetail(null);
-                        setTimeout(() => setActiveModal(null), 1500);
+                      onClick={async () => {
+                        setFeedbackMsg('Mengecek status pembayaran ke Duitku...');
+                        try {
+                          const res = await fetch('/api/payment', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ action: 'CHECK_STATUS', refId: paymentDetail.refId })
+                          });
+                          const data = await res.json();
+                          if (data.success && data.paid) {
+                            depositIDR(Number(paymentDetail.amount));
+                            setFeedbackMsg(`Pembayaran Rp ${Number(paymentDetail.amount).toLocaleString("id-ID")} terverifikasi! Saldo masuk.`);
+                            setPaymentDetail(null);
+                            setTimeout(() => setActiveModal(null), 1500);
+                          } else {
+                            setFeedbackMsg(`Status: ${data.message || 'Menunggu pembayaran masuk...'}`);
+                          }
+                        } catch {
+                          setFeedbackMsg('Gagal mengecek status pembayaran.');
+                        }
                       }}
                       className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold"
                     >
-                      Saya Sudah Bayar ✓
+                      Cek Status Pembayaran ↻
                     </button>
                     <div className="text-[11px] text-gray-400">
                       Ref: {paymentDetail.refId} • Nominal: Rp {Number(paymentDetail.amount).toLocaleString("id-ID")}

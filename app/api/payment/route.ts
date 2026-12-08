@@ -17,6 +17,30 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, message: "Kunci API Duitku belum aktif di Vercel." }, { status: 500 });
     }
 
+    if (action === "CHECK_STATUS") {
+      const { refId } = body;
+      const merchantCode = process.env.DUITKU_MERCHANT_CODE;
+      const apiKey = process.env.DUITKU_API_KEY;
+      if (!merchantCode || !apiKey) {
+        return NextResponse.json({ success: false, message: "Kunci API Duitku belum aktif." }, { status: 500 });
+      }
+      const signature = crypto.createHash("md5").update(merchantCode + refId + apiKey).digest("hex");
+      const resStatus = await fetch("https://sandbox.duitku.com/webapi/api/merchant/transactionStatus", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ merchantCode, merchantOrderId: refId, signature })
+      });
+      const rawStatus = await resStatus.text();
+      let statusData: any;
+      try { statusData = JSON.parse(rawStatus); } catch { return NextResponse.json({ success: false, status: "PENDING" }); }
+      return NextResponse.json({
+        success: true,
+        paid: statusData.statusCode === "00",
+        statusCode: statusData.statusCode,
+        message: statusData.statusMessage
+      });
+    }
+
     if (action === "DEPOSIT") {
       const merchantOrderId = "TRX-" + Date.now();
       const paymentAmount = Math.floor(Number(amountIDR));
