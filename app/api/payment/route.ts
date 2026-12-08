@@ -21,7 +21,11 @@ export async function POST(req: Request) {
       const merchantOrderId = "TRX-" + Date.now();
       const paymentAmount = Math.floor(Number(amountIDR));
       const signature = crypto.createHash("md5").update(merchantCode + merchantOrderId + paymentAmount + apiKey).digest("hex");
-      const paymentMethod = method === "QRIS" ? "SP" : provider === "BCA" ? "BC" : "M2";
+      const mapMetode: Record<string, string> = {
+      BCA: "BC", Mandiri: "M2", BRI: "BR", BNI: "I1",
+      DANA: "DA", OVO: "OV", GoPay: "SP", ShopeePay: "SA"
+    };
+    const paymentMethod = method === "QRIS" ? "SP" : (mapMetode[provider] || "SP");
 
       const hostSandbox = "sandbox." + "duitku.com";
       const myDomain = "multi-traiding." + "vercel.app";

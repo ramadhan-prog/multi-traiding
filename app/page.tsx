@@ -72,6 +72,7 @@ export default function HomePage() {
   const [payProvider, setPayProvider] = useState('QRIS Instan');
   const [destAccount, setDestAccount] = useState('');
   const [txHashLink, setTxHashLink] = useState('');
+  const [paymentDetail, setPaymentDetail] = useState<any>(null);
   const [isProcessingPay, setIsProcessingPay] = useState(false);
   const [alertSymbol, setAlertSymbol] = useState('DSM');
   const [alertPrice, setAlertPrice] = useState('');
@@ -551,28 +552,7 @@ export default function HomePage() {
               </div>
             )}
 
-            {(activeModal === 'DEPOSIT' || activeModal === 'WITHDRAW') && (
-                      <div className="grid grid-cols-3 gap-2 mt-2.5">
-                        {(activeModal === 'DEPOSIT'
-                          ? [15000, 30000, 50000, 100000, 250000, 500000]
-                          : [20000, 50000, 100000, 250000, 500000, 1000000]
-                        ).map((val) => (
-                          <button
-                            key={val}
-                            type="button"
-                            onClick={() => setAmountInput(String(val))}
-                            className={`py-2 px-2 rounded-lg text-xs font-medium border transition ${
-                              Number(amountInput) === val
-                                ? "bg-blue-600 border-blue-500 text-white"
-                                : "bg-[#181E27] border-gray-700 text-gray-300 hover:border-gray-500"
-                            }`}
-                          >
-                            Rp {val.toLocaleString("id-ID")}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                    {activeModal === 'TRANSFER' && (
+            {activeModal === 'TRANSFER' && (
               <div>
                 <label className="text-xs text-gray-400 block mb-1">Alamat Dompet Tujuan (BEP-20 / 0x...)</label>
                 <input
@@ -594,7 +574,28 @@ export default function HomePage() {
                 placeholder="Contoh: 100000"
                 className="w-full px-3.5 py-2.5 rounded-xl bg-[#181E27] border border-gray-700 text-sm text-white outline-none"
               />
-              {activeModal === 'TRANSFER' && (
+                    {(activeModal === 'DEPOSIT' || activeModal === 'WITHDRAW') && (
+                      <div className="grid grid-cols-3 gap-2 mt-2.5">
+                        {(activeModal === 'DEPOSIT'
+                          ? [15000, 30000, 50000, 100000, 250000, 500000]
+                          : [20000, 50000, 100000, 250000, 500000, 1000000]
+                        ).map((val) => (
+                          <button
+                            key={val}
+                            type="button"
+                            onClick={() => setAmountInput(String(val))}
+                            className={`py-2 px-2 rounded-lg text-xs font-medium border transition ${
+                              Number(amountInput) === val
+                                ? "bg-blue-600 border-blue-500 text-white"
+                                : "bg-[#181E27] border-gray-700 text-gray-300 hover:border-gray-500"
+                            }`}
+                          >
+                            Rp {val.toLocaleString("id-ID")}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {activeModal === 'TRANSFER' && (
                 <p className="text-[11px] text-gray-400 mt-1">
                   Estimasi kirim: {(Number(amountInput || 0) / BNB_PRICE_IDR).toFixed(5)} BNB (On-Chain BSC)
                 </p>
@@ -604,7 +605,45 @@ export default function HomePage() {
               )}
             </div>
 
-            {feedbackMsg && (
+            {paymentDetail && activeModal === 'DEPOSIT' && (
+                  <div className="p-4 rounded-xl bg-[#181E27] border border-emerald-500/40 space-y-3 text-center">
+                    <div className="text-xs font-semibold text-emerald-400">
+                      Menunggu Pembayaran • {paymentDetail.channel} ({paymentDetail.provider})
+                    </div>
+                    {paymentDetail.qrString && (
+                      <div className="bg-white p-3 rounded-xl inline-block mx-auto">
+                        <img
+                          src={`https://api.https://qrserver.com${encodeURIComponent(paymentDetail.qrString)}`}
+                          alt="QRIS Code"
+                          className="w-44 h-44 mx-auto"
+                        />
+                      </div>
+                    )}
+                    {paymentDetail.vaNumber && (
+                      <div className="p-2.5 rounded-lg bg-black/40 border border-gray-700">
+                        <div className="text-[11px] text-gray-400">Nomor Virtual Account</div>
+                        <div className="text-base font-mono font-bold text-white tracking-wider select-all mt-0.5">
+                          {paymentDetail.vaNumber}
+                        </div>
+                      </div>
+                    )}
+                    {paymentDetail.paymentUrl && (
+                      <a
+                        href={paymentDetail.paymentUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="block w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold"
+                      >
+                        Buka Halaman Pembayaran ({paymentDetail.provider}) ↗
+                      </a>
+                    )}
+                    <div className="text-[11px] text-gray-400">
+                      Ref: {paymentDetail.refId} • Nominal: Rp {Number(paymentDetail.amount).toLocaleString("id-ID")}
+                    </div>
+                  </div>
+                )}
+
+                {feedbackMsg && (
               <div className="p-3 rounded-xl bg-blue-500/10 border border-blue-500/30 space-y-1">
                 <p className="text-xs text-blue-300 font-medium">{feedbackMsg}</p>
                 {txHashLink && (
