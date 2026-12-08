@@ -209,7 +209,88 @@ export default function HomePage() {
 
         <div className="flex items-center gap-2">
           
-                    <div className="text-[11px] text-gray-400">
+                    <div className="p-2.5 rounded-lg bg-black/50 border border-amber-500/40">
+                        <div className="text-[11px] text-gray-400">Total Wajib Transfer (Termasuk Kode Unik)</div>
+                        <div className="text-lg font-mono font-extrabold text-amber-400 select-all">
+                          Rp {Number(paymentDetail.amount).toLocaleString("id-ID")}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 pt-1">
+                        <a
+                          href={paymentDetail.adminUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="py-2.5 px-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-bold flex items-center justify-center"
+                        >
+                          Chat Telegram Admin ↗
+                        </a>
+                        <a
+                          href={paymentDetail.botUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="py-2.5 px-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold flex items-center justify-center"
+                        >
+                          Live Chat Bot (ACC) 🤖
+                        </a>
+                      </div>
+
+                      <div className="pt-2 border-t border-gray-800 space-y-2 text-left">
+                        <label className="text-[11px] text-gray-300 font-semibold block">
+                          Masukkan Kode ACC dari Bot / Admin:
+                        </label>
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            value={accInput}
+                            onChange={(e) => setAccInput(e.target.value)}
+                            placeholder="Contoh: ACC-8924"
+                            className="flex-1 px-3 py-2 rounded-lg bg-black/60 border border-gray-700 text-xs font-mono text-white uppercase outline-none"
+                          />
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              if (!accInput) return setFeedbackMsg("Masukkan Kode ACC terlebih dahulu.");
+                              setFeedbackMsg("Memverifikasi Kode ACC...");
+                              try {
+                                const res = await fetch("/api/payment", {
+                                  method: "POST",
+                                  headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({
+                                    action: "VERIFY_DEPOSIT",
+                                    refId: paymentDetail.refId,
+                                    totalAmount: paymentDetail.amount,
+                                    accCode: accInput
+                                  })
+                                });
+                                const data = await res.json();
+                                if (data.success) {
+                                  depositIDR(Number(data.verifiedAmount));
+                                  setFeedbackMsg("Berhasil! Saldo Rp " + Number(data.verifiedAmount).toLocaleString("id-ID") + " telah masuk.");
+                                  setAccInput("");
+                                  setPaymentDetail(null);
+                                  setTimeout(() => setActiveModal(null), 1800);
+                                } else {
+                                  setFeedbackMsg(data.message);
+                                }
+                              } catch {
+                                setFeedbackMsg("Gagal memverifikasi kode.");
+                              }
+                            }}
+                            className="px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold"
+                          >
+                            Klaim Saldo
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-300 text-left space-y-1 leading-relaxed">
+                        <div>👉 <b>KETUK LIVE CHAT BOT</b> untuk mendapatkan <b>KODE ACC</b> otomatis setelah transfer.</div>
+                        <div>👉 <b>KETUK TELEGRAM ADMIN</b> jika butuh bantuan konfirmasi manual.</div>
+                        <div>⚠️ <b>Catatan Penting:</b> Jangan tutup halaman ini sebelum memasukkan <b>Kode ACC</b> dan menekan <b>Klaim Saldo</b>.</div>
+                      </div>
+
+                      <div className="text-[11px] text-gray-400">
                       Ref: {paymentDetail.refId} • Nominal: Rp {Number(paymentDetail.amount).toLocaleString("id-ID")}
                     </div>
                   </div>
@@ -266,6 +347,8 @@ export default function HomePage() {
                       const waHost = "wa" + ".me/6285251336081?text=";
                       const waUrl = "https://" + waHost + encodeURIComponent(`Halo Admin danz store, saya sudah transfer deposit Rp ${nominal.toLocaleString("id-ID")} via ${payChannel === "QRIS" ? "QRIS" : payProvider} (Ref: ${data.refId})`);
                       const botLink = ["https:", "", "t.me", "danz_antrean_bot?start=" + data.refId].join("/");
+                        const adminLink = ["https:", "", "t.me", "+6285251336081"].join("/");
+                        const botLink = ["https:", "", "t.me", "danz_antrean_bot?start=" + data.refId].join("/");
                         const adminLink = ["https:", "", "t.me", "+6285251336081"].join("/");
                         setPaymentDetail({
                           channel: payChannel,
