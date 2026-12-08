@@ -89,3 +89,12 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true });
   }
 }
+
+export async function GET() {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  const webhookUrl = ["https:", "", "multi-traiding.vercel.app", "api", "telegram-webhook"].join("/");
+  const api = ["https:", "", "api.telegram.org", `bot${token}`, `setWebhook?url=${webhookUrl}`].join("/");
+  const res = await fetch(api);
+  const data = await res.json();
+  return NextResponse.json(data);
+}
