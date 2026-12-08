@@ -1,6 +1,28 @@
 import { NextResponse } from "next/server";
 
-const BSC_RPC = "https://bsc-dataseed.binance.org";
+const BSC_RPC = ["https:", "", "bsc-dataseed.binance.org"].join("/");
+
+async function sendTelegramAlert(text: string) {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  const chatId = process.env.TELEGRAM_CHAT_ID;
+  if (!token || !chatId) return;
+
+  const tgUrl = ["https:", "", "api.telegram.org", `bot${token}`, "sendMessage"].join("/");
+
+  try {
+    await fetch(tgUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        chat_id: chatId,
+        text,
+        parse_mode: "HTML",
+      }),
+    });
+  } catch (e) {
+    console.error("Gagal kirim notifikasi Telegram:", e);
+  }
+}
 
 export async function POST(req: Request) {
   try {
@@ -25,8 +47,8 @@ export async function POST(req: Request) {
           jsonrpc: "2.0",
           method: "eth_getTransactionReceipt",
           params: [txHash],
-          id: 1
-        })
+          id: 1,
+        }),
       });
 
       const rpcData = await rpcRes.json();
@@ -52,17 +74,22 @@ export async function POST(req: Request) {
         );
       }
 
+      await sendTelegramAlert(
+        `✅ <b>DEPOSIT KRIPTO TERVERIFIKASI</b>\nTxHash: <code>${txHash}</code>`
+      );
+
       return NextResponse.json({
         success: true,
         mode: "CRYPTO_VERIFIED",
         refId: txHash,
-        message: "Deposit kripto terverifikasi otomatis oleh jaringan BSC!"
+        message: "Deposit kripto terverifikasi otomatis oleh jaringan BSC!",
       });
     }
 
-    // 2. DEPOSIT MANUAL VIA QRIS / E-WALLET
+    // 2. ANTREAN DEPOSIT VIA QRIS / E-WALLET
     if (action === "DEPOSIT") {
-      const refId = "DEP-" + Date.now();
+      const refid = "DEP-" + Date.now();
+      const nominalFormatted = Number(amountIDR).toLocaleString("id-ID");
 
       if (method === "QRIS") {
         const qrisString = process.env.MY_QRIS_STRING;
@@ -73,12 +100,16 @@ export async function POST(req: Request) {
           );
         }
 
+        await sendTelegramAlert(
+          `📥 <b>ANTREAN DEPOSIT BARU (QRIS)</b>\nID: <code>${refid}</code>\nNominal: <b>Rp ${nominalFormatted}</b>\nStatus: Menunggu transfer masuk`
+        );
+
         return NextResponse.json({
           success: true,
           mode: "MANUAL_QRIS",
-          refId,
+          refid,
           qrString: qrisString,
-          message: `Scan QRIS (danz store) dan transfer tepat Rp ${Number(amountIDR).toLocaleString("id-ID")}`
+          message: `Scan QRIS (danz store) dan transfer tepat Rp ${nominalFormatted}`,
         });
       }
 
@@ -94,16 +125,20 @@ export async function POST(req: Request) {
         );
       }
 
+      await sendTelegramAlert(
+        `📥 <b>ANTREAN DEPOSIT BARU (${provider})</b>\nID: <code>${refid}</code>\nNominal: <b>Rp ${nominalFormatted}</b>\nTujuan: <code>${nomorTujuan}</code>`
+      );
+
       return NextResponse.json({
         success: true,
         mode: "MANUAL_EWALLET",
-        refId,
+        refid,
         paymentCode: nomorTujuan,
-        message: `Transfer Rp ${Number(amountIDR).toLocaleString("id-ID")} ke ${provider}: ${nomorTujuan}`
+        message: `Transfer Rp ${nominalFormatted} ke ${provider}: ${nomorTujuan}`,
       });
     }
 
-    // 3. WITHDRAW MANUAL KE E-WALLET / BANK
+    // 3. ANTREAN PENARIKAN (WITHDRAW) KE E-WALLET / BANK
     if (action === "WITHDRAW") {
       if (!accountNumber || !provider) {
         return NextResponse.json(
@@ -113,12 +148,17 @@ export async function POST(req: Request) {
       }
 
       const refId = "WD-" + Date.now();
+      const nominalFormatted = Number(amountIDR).toLocaleString("id-ID");
+
+      await sendTelegramAlert(
+        `🚨 <b>ANTREAN WITHDRAW BARU</b>\nID: <code>${refId}</code>\nMetode: <b>${provider}</b>\nNomor Tujuan: <code>${accountNumber}</code>\nNominal: <b>Rp ${nominalFormatted}</b>\n\n<i>Segera transfer manual ke nomor di atas.</i>`
+      );
 
       return NextResponse.json({
         success: true,
         mode: "MANUAL_WITHDRAW",
         refId,
-        message: `Penarikan Rp ${Number(amountIDR).toLocaleString("id-ID")} ke ${provider} (${accountNumber}) dicatat dengan ID ${refId}.`
+        message: `Penarikan Rp ${nominalFormatted} ke ${provider} (${accountNumber}) masuk antrean dengan ID ${refId}.`,
       });
     }
 
