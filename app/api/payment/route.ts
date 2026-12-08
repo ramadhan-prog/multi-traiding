@@ -44,7 +44,9 @@ export async function POST(req: Request) {
         })
       });
 
-      const data = await response.json();
+      const rawText = await response.text();
+      let data: any;
+      try { data = JSON.parse(rawText); } catch { return NextResponse.json({ success: false, message: "Respon Duitku: " + rawText.slice(0, 100) }, { status: 502 }); }
 
       if (data.statusCode === "00") {
         return NextResponse.json({

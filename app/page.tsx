@@ -627,7 +627,7 @@ export default function HomePage() {
                       setTimeout(() => setActiveModal(null), 1800);
                     }
                   } catch {
-                    setFeedbackMsg('Gagal terhubung ke server pembayaran.');
+                    setFeedbackMsg(`Error: ${err?.message || 'Gagal terhubung ke server pembayaran.'}`);
                   } finally {
                     setIsProcessingPay(false);
                   }
