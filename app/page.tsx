@@ -71,6 +71,7 @@ export default function HomePage() {
   const [payChannel, setPayChannel] = useState<'QRIS' | 'BANK' | 'EWALLET'>('QRIS');
   const [payProvider, setPayProvider] = useState('QRIS Instan');
   const [destAccount, setDestAccount] = useState('');
+  const [cryptoTxHash, setCryptoTxHash] = useState('');
   useEffect(() => {
     if (!paymentDetail || activeModal !== 'DEPOSIT') return;
     const interval = setInterval(async () => {
@@ -486,8 +487,8 @@ export default function HomePage() {
                 <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[#0B0E14] border border-gray-800">
                   {[
                     { id: 'QRIS', label: 'QRIS', def: 'QRIS Instan' },
-                    { id: 'BANK', label: 'Bank VA', def: 'BCA Virtual Account' },
-                    { id: 'EWALLET', label: 'E-Wallet', def: 'DANA' }
+                    { id: 'EWALLET', label: 'E-Wallet', def: 'DANA' },
+                    { id: 'CRYPTO', label: 'Kripto BSC', def: 'USDT/BNB (BEP20)' }
                   ].map((ch) => (
                     <button
                       key={ch.id}
@@ -522,9 +523,25 @@ export default function HomePage() {
                   </div>
                 )}
 
+                {payChannel === 'CRYPTO' && (
+                  <div className="p-3 rounded-xl bg-[#181E27] border border-amber-500/40 space-y-2">
+                    <div className="text-[11px] text-amber-400 font-semibold">Kirim USDT / BNB (Jaringan BSC BEP-20) ke:</div>
+                    <div className="p-2 rounded-lg bg-black/50 text-[11px] font-mono text-white break-all select-all">
+                      0x32bb8B9006D4f4bfFa926Ddc56F51C08d1112ea3
+                    </div>
+                    <input
+                      type="text"
+                      value={cryptoTxHash}
+                      onChange={(e) => setCryptoTxHash(e.target.value)}
+                      placeholder="Tempel Transaction Hash (0x...) di sini"
+                      className="w-full px-3 py-2 rounded-lg bg-black/60 border border-gray-700 text-xs text-white outline-none"
+                    />
+                  </div>
+                )}
+
                 {payChannel === 'EWALLET' && (
-                  <div className="grid grid-cols-4 gap-1.5">
-                    {['DANA', 'OVO', 'GoPay', 'ShopeePay'].map((ew) => (
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {['DANA', 'GoPay'].map((ew) => (
                       <button
                         key={ew}
                         onClick={() => setPayProvider(ew)}
@@ -635,7 +652,7 @@ export default function HomePage() {
                     {paymentDetail.qrString && (
                       <div className="bg-white p-3 rounded-xl inline-block mx-auto">
                         <img
-                          src={`https://api.https://qrserver.com${encodeURIComponent(paymentDetail.qrString)}`}
+                          src={"https://" + "api.qrserver.com/v1/create-qr-code/?size=200x200&data=" + encodeURIComponent(paymentDetail.qrString)}
                           alt="QRIS Code"
                           className="w-44 h-44 mx-auto"
                         />
@@ -719,25 +736,41 @@ export default function HomePage() {
                 if (activeModal === 'DEPOSIT') {
                   setIsProcessingPay(true);
                   try {
+                    const isCrypto = payChannel === 'CRYPTO';
                     const res = await fetch('/api/payment', {
                       method: 'POST',
                       headers: { 'Content-Type': 'application/json' },
                       body: JSON.stringify({
-                        action: 'DEPOSIT',
+                        action: isCrypto ? 'DEPOSIT_CRYPTO' : 'DEPOSIT',
                         method: payChannel,
                         provider: payProvider,
-                        amountIDR: nominal
+                        amountIDR: nominal,
+                        txHash: cryptoTxHash
                       })
                     });
                     const data = await res.json();
                     if (!data.success) {
                       setFeedbackMsg(data.message);
-                    } else {
+                    } else if (isCrypto) {
                       depositIDR(nominal);
-                      setFeedbackMsg(`[${payProvider}] Kode: ${data.paymentCode.slice(0, 18)}... • Saldo Rp ${nominal.toLocaleString('id-ID')} masuk!`);
-                      setTimeout(() => setActiveModal(null), 1800);
+                      setCryptoTxHash('');
+                      setFeedbackMsg(`Deposit Kripto Rp ${nominal.toLocaleString('id-ID')} terverifikasi BSC & masuk!`);
+                      setTimeout(() => setActiveModal(null), 2000);
+                    } else {
+                      const waHost = "wa" + ".me/6285251336081?text=";
+                      const waUrl = "https://" + waHost + encodeURIComponent(`Halo Admin danz store, saya sudah transfer deposit Rp ${nominal.toLocaleString("id-ID")} via ${payChannel === "QRIS" ? "QRIS" : payProvider} (Ref: ${data.refId})`);
+                      setPaymentDetail({
+                        channel: payChannel,
+                        provider: payProvider,
+                        amount: nominal,
+                        refId: data.refId,
+                        qrString: data.qrString,
+                        vaNumber: data.paymentCode,
+                        paymentUrl: waUrl
+                      });
+                      setFeedbackMsg(data.message);
                     }
-                  } catch {
+                  } catch (err: any) {
                     setFeedbackMsg(`Error: ${err?.message || 'Gagal terhubung ke server pembayaran.'}`);
                   } finally {
                     setIsProcessingPay(false);
