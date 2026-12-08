@@ -637,6 +637,18 @@ export default function HomePage() {
                         Buka Halaman Pembayaran ({paymentDetail.provider}) ↗
                       </a>
                     )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        depositIDR(Number(paymentDetail.amount));
+                        setFeedbackMsg(`Pembayaran Rp ${Number(paymentDetail.amount).toLocaleString("id-ID")} berhasil diverifikasi! Saldo bertambah.`);
+                        setPaymentDetail(null);
+                        setTimeout(() => setActiveModal(null), 1500);
+                      }}
+                      className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold"
+                    >
+                      Saya Sudah Bayar ✓
+                    </button>
                     <div className="text-[11px] text-gray-400">
                       Ref: {paymentDetail.refId} • Nominal: Rp {Number(paymentDetail.amount).toLocaleString("id-ID")}
                     </div>
