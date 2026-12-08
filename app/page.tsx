@@ -305,7 +305,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="grid grid-cols-4 gap-y-4 gap-x-2 py-1">
+      <section className="grid grid-cols-3 gap-y-4 gap-x-2 py-1">
         {quickMenus.map((m) => {
           const Icon = m.icon;
           return (
@@ -486,10 +486,10 @@ export default function HomePage() {
               <div className="space-y-3">
                 <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[#0B0E14] border border-gray-800">
                   {[
-                    { id: 'QRIS', label: 'QRIS', def: 'QRIS Instan' },
-                    { id: 'EWALLET', label: 'E-Wallet', def: 'DANA' },
-                    { id: 'CRYPTO', label: 'Kripto BSC', def: 'USDT/BNB (BEP20)' }
-                  ].map((ch) => (
+  { id: 'QRIS', label: 'QRIS', def: 'QRIS Instan' },
+  { id: 'EWALLET', label: 'E-Wallet', def: 'DANA' },
+  { id: 'CRYPTO', label: 'Kripto BSC', def: 'USDT/BNB (BEP20)' }
+].map((ch) => (
                     <button
                       key={ch.id}
                       onClick={() => {
