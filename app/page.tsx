@@ -551,7 +551,28 @@ export default function HomePage() {
               </div>
             )}
 
-            {activeModal === 'TRANSFER' && (
+            {(activeModal === 'DEPOSIT' || activeModal === 'WITHDRAW') && (
+                      <div className="grid grid-cols-3 gap-2 mt-2.5">
+                        {(activeModal === 'DEPOSIT'
+                          ? [15000, 30000, 50000, 100000, 250000, 500000]
+                          : [20000, 50000, 100000, 250000, 500000, 1000000]
+                        ).map((val) => (
+                          <button
+                            key={val}
+                            type="button"
+                            onClick={() => setAmountInput(String(val))}
+                            className={`py-2 px-2 rounded-lg text-xs font-medium border transition ${
+                              Number(amountInput) === val
+                                ? "bg-blue-600 border-blue-500 text-white"
+                                : "bg-[#181E27] border-gray-700 text-gray-300 hover:border-gray-500"
+                            }`}
+                          >
+                            Rp {val.toLocaleString("id-ID")}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {activeModal === 'TRANSFER' && (
               <div>
                 <label className="text-xs text-gray-400 block mb-1">Alamat Dompet Tujuan (BEP-20 / 0x...)</label>
                 <input
@@ -603,6 +624,8 @@ export default function HomePage() {
               onClick={async () => {
                 const nominal = Number(amountInput);
                 if (!nominal || nominal <= 0) return setFeedbackMsg('Masukkan nominal yang valid.');
+                    if (activeModal === 'DEPOSIT' && nominal < 15000) return setFeedbackMsg('Minimal deposit adalah Rp 15.000.');
+                    if (activeModal === 'WITHDRAW' && nominal < 20000) return setFeedbackMsg('Minimal penarikan adalah Rp 20.000.');
                 setTxHashLink('');
 
                 if (activeModal === 'DEPOSIT') {
