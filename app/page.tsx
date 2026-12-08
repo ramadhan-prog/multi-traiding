@@ -821,7 +821,7 @@ export default function HomePage() {
                           to: transferTo as `0x${string}`,
                           value: parseEther(bnbValue)
                         });
-                        setTxHashLink(`${"https://bscscan.com"}${hash}`);
+                        setTxHashLink(`${["https:", "", "bscscan.com", "tx", ""].join("/")}${hash}`);
                       }
                       const res = transferAsset(transferTo, nominal);
                       if (res.success) await dispatchCreatorFeeSplit(nominal * 0.001, authenticated ? wallets[0] : undefined);
