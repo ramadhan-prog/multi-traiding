@@ -88,7 +88,7 @@ export async function POST(req: Request) {
 
     // 2. ANTREAN DEPOSIT VIA QRIS / E-WALLET
     if (action === "DEPOSIT") {
-      const refid = "DEP-" + Date.now();
+      const refId = "DEP-" + Date.now();
       const nominalFormatted = Number(amountIDR).toLocaleString("id-ID");
 
       if (method === "QRIS") {
@@ -101,13 +101,13 @@ export async function POST(req: Request) {
         }
 
         await sendTelegramAlert(
-          `📥 <b>ANTREAN DEPOSIT BARU (QRIS)</b>\nID: <code>${refid}</code>\nNominal: <b>Rp ${nominalFormatted}</b>\nStatus: Menunggu transfer masuk`
+          `📥 <b>ANTREAN DEPOSIT BARU (QRIS)</b>\nID: <code>${refId}</code>\nNominal: <b>Rp ${nominalFormatted}</b>\nStatus: Menunggu transfer masuk`
         );
 
         return NextResponse.json({
           success: true,
           mode: "MANUAL_QRIS",
-          refid,
+          refId,
           qrString: qrisString,
           message: `Scan QRIS (danz store) dan transfer tepat Rp ${nominalFormatted}`,
         });
@@ -126,13 +126,13 @@ export async function POST(req: Request) {
       }
 
       await sendTelegramAlert(
-        `📥 <b>ANTREAN DEPOSIT BARU (${provider})</b>\nID: <code>${refid}</code>\nNominal: <b>Rp ${nominalFormatted}</b>\nTujuan: <code>${nomorTujuan}</code>`
+        `📥 <b>ANTREAN DEPOSIT BARU (${provider})</b>\nID: <code>${refId}</code>\nNominal: <b>Rp ${nominalFormatted}</b>\nTujuan: <code>${nomorTujuan}</code>`
       );
 
       return NextResponse.json({
         success: true,
         mode: "MANUAL_EWALLET",
-        refid,
+        refId,
         paymentCode: nomorTujuan,
         message: `Transfer Rp ${nominalFormatted} ke ${provider}: ${nomorTujuan}`,
       });

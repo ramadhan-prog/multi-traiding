@@ -679,7 +679,7 @@ export default function HomePage() {
                     <button
                       type="button"
                       onClick={async () => {
-                        setFeedbackMsg('Mengecek status pembayaran ke Duitku...');
+                        setFeedbackMsg('Mengecek status konfirmasi admin...');
                         try {
                           const res = await fetch('/api/payment', {
                             method: 'POST',
