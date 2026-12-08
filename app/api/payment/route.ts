@@ -1,97 +1,73 @@
-import { NextResponse } from 'next/server';
-import { CREATOR_DANA_NUMBER, CREATOR_TRUST_WALLET } from '@/lib/contracts';
+import { NextResponse } from "next/server";
+import crypto from "crypto";
 
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { action, method, provider, accountNumber, amountIDR, feeIDR } = body;
+    const { action, method, provider, amountIDR } = body;
 
-    const gatewayKey = process.env.PAYMENT_GATEWAY_SECRET_KEY;
+    const merchantCode = process.env.DUITKU_MERCHANT_CODE;
+    const apiKey = process.env.DUITKU_API_KEY;
 
-    // Penyaluran Otomatis 50% Bagian Biaya Layanan ke E-Wallet DANA Pembuat (085251336081)
-    if (action === 'CREATOR_FEE_SPLIT') {
-      const totalFee = Number(feeIDR || 0);
-      const danaShareIDR = Math.floor(totalFee * 0.5);
-      const trustShareIDR = totalFee - danaShareIDR;
+    if (!amountIDR || Number(amountIDR) < 15000) {
+      return NextResponse.json({ success: false, message: "Minimal transaksi Rp 15.000." }, { status: 400 });
+    }
 
-      if (gatewayKey && process.env.PAYMENT_GATEWAY_URL && danaShareIDR >= 15000) {
-        await fetch(process.env.PAYMENT_GATEWAY_URL, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${gatewayKey}`
-          },
-          body: JSON.stringify({
-            action: 'DISBURSEMENT',
-            provider: 'DANA',
-            accountNumber: CREATOR_DANA_NUMBER,
-            amountIDR: danaShareIDR,
-            note: 'Auto Fee Split 50% Multi Trading'
-          })
+    if (!merchantCode || !apiKey) {
+      return NextResponse.json({ success: false, message: "Kunci API Duitku belum aktif di Vercel." }, { status: 500 });
+    }
+
+    if (action === "DEPOSIT") {
+      const merchantOrderId = "TRX-" + Date.now();
+      const paymentAmount = Math.floor(Number(amountIDR));
+      const signature = crypto.createHash("md5").update(merchantCode + merchantOrderId + paymentAmount + apiKey).digest("hex");
+      const paymentMethod = method === "QRIS" ? "SP" : provider === "BCA" ? "BC" : "M2";
+
+      const hostSandbox = "sandbox." + "duitku.com";
+      const myDomain = "multi-traiding." + "vercel.app";
+
+      const response = await fetch("https://" + hostSandbox + "/webapi/api/merchant/v2/inquiry", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          merchantCode,
+          paymentAmount,
+          paymentMethod,
+          merchantOrderId,
+          productDetails: "Deposit Saldo Multi Trading",
+          email: "user@multitrading.app",
+          customerVaName: "Trader Multi Trading",
+          callbackUrl: "https://" + myDomain + "/api/payment/callback",
+          returnUrl: "https://" + myDomain + "/wallet",
+          signature,
+          expiryPeriod: 60
+        })
+      });
+
+      const data = await response.json();
+
+      if (data.statusCode === "00") {
+        return NextResponse.json({
+          success: true,
+          mode: "DUITKU_SANDBOX",
+          refId: data.reference,
+          paymentUrl: data.paymentUrl,
+          vaNumber: data.vaNumber,
+          qrString: data.qrString,
+          message: "Tagihan Duitku berhasil dibuat."
         });
       }
 
-      return NextResponse.json({
-        success: true,
-        split: {
-          trustWallet: CREATOR_TRUST_WALLET,
-          trustShareIDR,
-          danaNumber: CREATOR_DANA_NUMBER,
-          danaShareIDR
-        }
-      });
-    }
-
-    if (!amountIDR || Number(amountIDR) < 15000) {
-      return NextResponse.json(
-        { success: false, message: 'Minimal transaksi Rp 15.000.' },
-        { status: 400 }
-      );
-    }
-
-    if (gatewayKey && process.env.PAYMENT_GATEWAY_URL) {
-      const res = await fetch(process.env.PAYMENT_GATEWAY_URL, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${gatewayKey}`
-        },
-        body: JSON.stringify({ action, method, provider, accountNumber, amountIDR })
-      });
-      const data = await res.json();
-      return NextResponse.json(data);
-    }
-
-    const refId = `TRX-${Date.now()}`;
-    if (action === 'DEPOSIT') {
-      const paymentCode =
-        method === 'QRIS'
-          ? `00020101021226610014ID.CO.QRIS.WWW0215ID${Date.now()}5204599953033605802ID5913MULTI TRADING6304`
-          : method === 'BANK'
-          ? `8808${Math.floor(1500000000 + Math.random() * 9000000000)}`
-          : `0812${Math.floor(15000000 + Math.random() * 90000000)}`;
-
-      return NextResponse.json({
-        success: true,
-        mode: 'SANDBOX',
-        refId,
-        method,
-        provider,
-        paymentCode,
-        message: `Invoice ${provider} (${method}) siap.`
-      });
+      return NextResponse.json({ success: false, message: data.statusMessage || "Gagal membuat tagihan Duitku." }, { status: 400 });
     }
 
     return NextResponse.json({
       success: true,
-      mode: 'SANDBOX',
-      refId,
-      message: `Penarikan ke ${provider} (${accountNumber}) berhasil diproses.`
+      mode: "SANDBOX_WITHDRAW",
+      refId: "WD-" + Date.now(),
+      message: "Permintaan penarikan sedang diproses sistem."
     });
   } catch (err: any) {
-    return NextResponse.json(
-      { success: false, message: err?.message || 'Terjadi kesalahan server.' },
-      { status: 500 }
-    );
+    return NextResponse.json({ success: false, message: err.message || "Terjadi kesalahan server." }, { status: 500 });
   }
 }
