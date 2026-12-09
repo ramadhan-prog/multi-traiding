@@ -436,7 +436,7 @@ export default function WalletPage() {
                     }}
                     className="w-full px-3 py-2.5 rounded-xl bg-[#0B0E14] border border-gray-800 text-xs text-white"
                   >
-                    {Array.from(new Set(["USDT", "BNB", "BTC", "ETH", "SOL", "TRX", ...holdingList.map((h: any) => h.symbol)]))
+                    {Array.from(new Set(["USDT", "BNB", "BTC", "ETH", "SOL", "TRX", ...DEV_COINS.map((c: any) => c.symbol), ...holdingList.map((h: any) => h.symbol)]))
                       .filter((s) => s !== "IDR")
                       .map((sym) => (
                         <option key={sym} value={sym}>{sym}</option>
