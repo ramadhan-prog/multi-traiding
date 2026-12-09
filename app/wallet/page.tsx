@@ -51,7 +51,7 @@ export default function WalletPage() {
 
   const [txAmount, setTxAmount] = useState('');
   const [payMethod, setPayMethod] = useState<'QRIS' | 'VA'>('QRIS');
-  const [bankProvider, setBankProvider] = useState<'BCA' | 'MANDIRI'>('BCA');
+  const [bankProvider, setBankProvider] = useState<string>('DANA');
   const [accountNumber, setAccountNumber] = useState('');
   const [accCode, setAccCode] = useState('');
   const [depositTab, setDepositTab] = useState<'QRIS' | 'EWALLET'>('QRIS');
@@ -138,6 +138,10 @@ export default function WalletPage() {
   };
   const executeWithdraw = async () => {
     const val = Number(txAmount);
+    if (idrBalance < val + 2500) {
+      setTxFeedback({ ok: false, msg: "Saldo IDR tidak cukup (termasuk biaya admin Rp 2.500)." });
+      return;
+    }
     setLoadingTx(true);
     setTxFeedback(null);
     try {
@@ -340,13 +344,13 @@ export default function WalletPage() {
             <h2 className="text-sm font-bold text-white">Tarik Saldo IDR</h2>
             <button onClick={() => setActiveSection('ASSETS')} className="text-xs text-gray-400">Tutup</button>
           </div>
-          <div className="grid grid-cols-2 gap-2">
-            {(['BCA', 'MANDIRI'] as const).map((b) => (
-              <button key={b} onClick={() => setBankProvider(b)} className={`py-2 rounded-xl text-xs font-bold border ${bankProvider === b ? 'bg-blue-600/20 border-blue-500 text-blue-400' : 'bg-[#0B0E14] border-gray-800 text-gray-400'}`}>Bank {b}</button>
+          <div className="grid grid-cols-3 gap-2">
+            {['DANA', 'GOPAY', 'OVO', 'SHOPEEPAY', 'BCA', 'MANDIRI'].map((b) => (
+              <button key={b} onClick={() => setBankProvider(b)} className={`py-2 rounded-xl text-xs font-bold border ${bankProvider === b ? 'bg-blue-600/20 border-blue-500 text-blue-400' : 'bg-[#0B0E14] border-gray-800 text-gray-400'}`}>{b}</button>
             ))}
           </div>
-          <input type="text" value={accountNumber} onChange={(e) => setAccountNumber(e.target.value)} placeholder="Nomor Rekening Tujuan" className="w-full px-3.5 py-3 rounded-xl bg-[#0B0E14] border border-gray-800 text-xs text-white outline-none" />
-          <input type="number" value={txAmount} onChange={(e) => setTxAmount(e.target.value)} placeholder="Nominal Penarikan (Min. Rp 15.000)" className="w-full px-3.5 py-3 rounded-xl bg-[#0B0E14] border border-gray-800 text-xs text-white outline-none" />
+          <input type="text" value={accountNumber} onChange={(e) => setAccountNumber(e.target.value)} placeholder="Nomor E-Wallet / Rekening Tujuan (Contoh: 0812...)" className="w-full px-3.5 py-3 rounded-xl bg-[#0B0E14] border border-gray-800 text-xs text-white outline-none" />
+          <input type="number" value={txAmount} onChange={(e) => setTxAmount(e.target.value)} placeholder="Nominal Penarikan (Min. Rp 15.000 + Fee Rp 2.500)" className="w-full px-3.5 py-3 rounded-xl bg-[#0B0E14] border border-gray-800 text-xs text-white outline-none" />
           <button
             onClick={() => {
               const val = Number(txAmount);
