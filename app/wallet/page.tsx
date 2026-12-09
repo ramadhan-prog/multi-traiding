@@ -33,6 +33,8 @@ export default function WalletPage() {
   const { wallets } = useWallets();
   const walletAddress = wallets?.[0]?.address || "";
   const [copiedAddr, setCopiedAddr] = useState(false);
+  const [receiveCoin, setReceiveCoin] = useState("USDT");
+  const [receiveNet, setReceiveNet] = useState("BEP20 (BNB Smart Chain)");
   const {
     hideBalance,
     idrBalance,
@@ -404,32 +406,81 @@ export default function WalletPage() {
         </section>
       )}
       {(activeSection as string) === 'RECEIVE' && (
-        <section className="p-4 rounded-2xl bg-[#131822] border border-emerald-500/30 space-y-3 text-center">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold text-white">Terima Koin (Jaringan BNB / EVM)</h2>
-            <button onClick={() => setActiveSection('ASSETS')} className="text-xs text-gray-400">Tutup</button>
-          </div>
-          {walletAddress ? (
-            <>
-              <div className="p-3 rounded-xl bg-white inline-block mx-auto">
-                <img src={["https://api.", "qrserver.com", "/v1/create-qr-code/?size=200x200&data=", walletAddress].join("")} alt="Wallet QR" className="w-40 h-40" />
+          <section className="p-4 rounded-2xl bg-[#131822] border border-emerald-500/30 space-y-3.5 text-center">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-bold text-white">Terima Aset Kripto</h2>
+              <button onClick={() => setActiveSection('ASSETS')} className="text-xs text-gray-400">Tutup</button>
+            </div>
+
+            {walletAddress ? (
+              <div className="space-y-3 text-left">
+                {/* Dropdown Pilih Semua Koin */}
+                <div>
+                  <label className="text-[10px] text-gray-400 block mb-1">Pilih Koin / Token</label>
+                  <select
+                    value={receiveCoin}
+                    onChange={(e) => setReceiveCoin(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-xl bg-[#0B0E14] border border-gray-800 text-xs text-white"
+                  >
+                    {Array.from(new Set(["USDT", "BNB", "BTC", "ETH", "SOL", "TRX", ...holdingList.map((h: any) => h.symbol)]))
+                      .filter((s) => s !== "IDR")
+                      .map((sym) => (
+                        <option key={sym} value={sym}>{sym}</option>
+                      ))}
+                  </select>
+                </div>
+
+                {/* Dropdown Pilih Jaringan */}
+                <div>
+                  <label className="text-[10px] text-gray-400 block mb-1">Pilih Jaringan (Network)</label>
+                  <select
+                    value={receiveNet}
+                    onChange={(e) => setReceiveNet(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-xl bg-[#0B0E14] border border-gray-800 text-xs text-white"
+                  >
+                    <option value="BEP20 (BNB Smart Chain)">BEP20 (BNB Smart Chain)</option>
+                    <option value="ERC20 (Ethereum)">ERC20 (Ethereum)</option>
+                    <option value="Polygon (POL)">Polygon (POL)</option>
+                    <option value="Arbitrum One">Arbitrum One</option>
+                    <option value="Optimism">Optimism</option>
+                  </select>
+                </div>
+
+                {/* QR Code Valid */}
+                <div className="text-center pt-1">
+                  <div className="p-3 rounded-xl bg-white inline-block mx-auto">
+                    <img
+                      src={["https://api.", "qrserver.com", "/v1/create-qr-code/?size=200x200&data=", walletAddress].join("")}
+                      alt="Wallet QR"
+                      className="w-40 h-40"
+                    />
+                  </div>
+                </div>
+
+                {/* Peringatan Jaringan */}
+                <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-[10px] text-amber-300 text-center">
+                  Pastikan mengirim <b>{receiveCoin}</b> melalui jaringan <b>{receiveNet}</b>. Salah jaringan dapat menyebabkan aset hilang.
+                </div>
+
+                {/* Alamat Dompet & Tombol Salin */}
+                <div>
+                  <label className="text-[10px] text-gray-400 block mb-1">Alamat Dompet Anda ({receiveCoin})</label>
+                  <div className="p-2.5 rounded-xl bg-[#0B0E14] border border-gray-800 flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-mono text-emerald-400 truncate">{walletAddress}</span>
+                    <button
+                      onClick={() => { navigator.clipboard.writeText(walletAddress); setCopiedAddr(true); setTimeout(() => setCopiedAddr(false), 2000); }}
+                      className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-bold flex items-center gap-1 shrink-0"
+                    >
+                      <Copy className="w-3 h-3" /> {copiedAddr ? "Tersalin" : "Salin"}
+                    </button>
+                  </div>
+                </div>
               </div>
-              <p className="text-[11px] text-gray-400">Kirim aset BNB, USDT, atau token BEP-20 ke alamat berikut:</p>
-              <div className="p-2.5 rounded-xl bg-[#0B0E14] border border-gray-800 flex items-center justify-between gap-2">
-                <span className="text-[11px] font-mono text-emerald-400 truncate">{walletAddress}</span>
-                <button
-                  onClick={() => { navigator.clipboard.writeText(walletAddress); setCopiedAddr(true); setTimeout(() => setCopiedAddr(false), 2000); }}
-                  className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-bold flex items-center gap-1 shrink-0"
-                >
-                  <Copy className="w-3 h-3" /> {copiedAddr ? "Tersalin" : "Salin"}
-                </button>
-              </div>
-            </>
-          ) : (
-            <p className="text-xs text-amber-400 py-4">Silakan login terlebih dahulu untuk melihat alamat dompet Anda.</p>
-          )}
-        </section>
-      )}
+            ) : (
+              <p className="text-xs text-amber-400 py-4">Silakan login terlebih dahulu untuk melihat alamat dompet Anda.</p>
+            )}
+          </section>
+        )}
       {(activeSection as string) === 'SWAP' && (
         <section className="p-4 rounded-2xl bg-[#131822] border border-purple-500/30 space-y-3">
           <div className="flex items-center justify-between">
