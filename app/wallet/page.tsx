@@ -35,6 +35,13 @@ export default function WalletPage() {
   const [copiedAddr, setCopiedAddr] = useState(false);
   const [receiveCoin, setReceiveCoin] = useState("USDT");
   const [receiveNet, setReceiveNet] = useState("BEP20 (BNB Smart Chain)");
+  const getCoinWalletAddress = () => {
+    if (receiveCoin === "BTC" || receiveNet === "Bitcoin Network") return "bc1qeqwrmpmedgjdnvvdlzdpv7cnhuyut6ngp2r2qr";
+    if (receiveCoin === "SOL" || receiveNet === "Solana Network") return "BjfYqqnbXkf4Sn4ZcTEntWXL6wrhXarZGb4tu5zbXH1v";
+    if (receiveCoin === "TRX" || receiveNet === "TRC20 (Tron)") return "TWnDusAzLA8sxcbRVseoTKNP4wQRJ78aQi";
+    return walletAddress; // Default EVM (USDT BEP20/ERC20, BNB, ETH, dll)
+  };
+  const activeWalletAddr = getCoinWalletAddress();
   const {
     hideBalance,
     idrBalance,
@@ -419,7 +426,14 @@ export default function WalletPage() {
                   <label className="text-[10px] text-gray-400 block mb-1">Pilih Koin / Token</label>
                   <select
                     value={receiveCoin}
-                    onChange={(e) => setReceiveCoin(e.target.value)}
+                    onChange={(e) => {
+                      const c = e.target.value;
+                      setReceiveCoin(c);
+                      if (c === "BTC") setReceiveNet("Bitcoin Network");
+                      else if (c === "SOL") setReceiveNet("Solana Network");
+                      else if (c === "TRX") setReceiveNet("TRC20 (Tron)");
+                      else setReceiveNet("BEP20 (BNB Smart Chain)");
+                    }}
                     className="w-full px-3 py-2.5 rounded-xl bg-[#0B0E14] border border-gray-800 text-xs text-white"
                   >
                     {Array.from(new Set(["USDT", "BNB", "BTC", "ETH", "SOL", "TRX", ...holdingList.map((h: any) => h.symbol)]))
@@ -450,7 +464,7 @@ export default function WalletPage() {
                 <div className="text-center pt-1">
                   <div className="p-3 rounded-xl bg-white inline-block mx-auto">
                     <img
-                      src={["https://api.", "qrserver.com", "/v1/create-qr-code/?size=200x200&data=", walletAddress].join("")}
+                      src={["https://api.", "qrserver.com", "/v1/create-qr-code/?size=200x200&data=", activeWalletAddr].join("")}
                       alt="Wallet QR"
                       className="w-40 h-40"
                     />
@@ -466,9 +480,9 @@ export default function WalletPage() {
                 <div>
                   <label className="text-[10px] text-gray-400 block mb-1">Alamat Dompet Anda ({receiveCoin})</label>
                   <div className="p-2.5 rounded-xl bg-[#0B0E14] border border-gray-800 flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-mono text-emerald-400 truncate">{walletAddress}</span>
+                    <span className="text-[11px] font-mono text-emerald-400 truncate">{activeWalletAddr}</span>
                     <button
-                      onClick={() => { navigator.clipboard.writeText(walletAddress); setCopiedAddr(true); setTimeout(() => setCopiedAddr(false), 2000); }}
+                      onClick={() => { navigator.clipboard.writeText(activeWalletAddr); setCopiedAddr(true); setTimeout(() => setCopiedAddr(false), 2000); }}
                       className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-bold flex items-center gap-1 shrink-0"
                     >
                       <Copy className="w-3 h-3" /> {copiedAddr ? "Tersalin" : "Salin"}
