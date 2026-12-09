@@ -84,6 +84,19 @@ interface AppState {
   holdings: Record<string, HoldingItem>;
   transactions: TransactionHistory[];
   futuresPositions: FuturesPosition[];
+  kycStatus: "UNVERIFIED" | "PENDING" | "VERIFIED";
+  referralCode: string;
+  claimedReferral: boolean;
+  lastCheckInDate: string;
+  streakDays: number;
+  copiedTraders: { id: string; name: string; pair: string; allocatedIDR: number; roiPct: number }[];
+  submitKyc: (fullName: string, nik: string) => void;
+  approveKyc: () => void;
+  claimDailyCheckIn: () => { success: boolean; message: string };
+  redeemReferralCode: (code: string) => { success: boolean; message: string };
+  followProTrader: (id: string, name: string, pair: string, amountIDR: number, roiPct: number) => { success: boolean; message: string };
+  payDigitalBill: (service: string, targetNumber: string, amountIDR: number) => { success: boolean; message: string };
+
   limitOrders: LimitOrderItem[];
   dcaSchedules: DcaScheduleItem[];
   cryptoStakes: CryptoStakeItem[];
@@ -146,6 +159,13 @@ export const useAppStore = create<AppState>()(
       setUserPin: (pin) => set({ userPin: pin }),
 
       idrBalance: 0,
+      kycStatus: "UNVERIFIED",
+      referralCode: "MTR-" + Math.random().toString(36).substring(2, 7).toUpperCase(),
+      claimedReferral: false,
+      lastCheckInDate: "",
+      streakDays: 0,
+      copiedTraders: [],
+
       limitOrders: [],
       dcaSchedules: [],
       cryptoStakes: [],

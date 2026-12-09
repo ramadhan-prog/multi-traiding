@@ -449,7 +449,7 @@ export default function WalletPage() {
         </section>
       )}
 
-      <div className="flex border-b border-gray-800 text-xs font-bold">
+      <a href="/ecosystem" className="block p-3 rounded-2xl bg-blue-600/20 border border-blue-500/30 text-xs font-bold text-center text-blue-200">🚀 Copy Trading • Triv Pay • Misi & KYC →</a><div className="flex border-b border-gray-800 text-xs font-bold">
         {[
           { id: 'ASSETS', label: `Aset Saya (${holdingList.length + 3})` },
           { id: 'EARN', label: 'Multi Earn' },
