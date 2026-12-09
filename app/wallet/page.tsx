@@ -51,6 +51,8 @@ export default function WalletPage() {
   const [bankProvider, setBankProvider] = useState<'BCA' | 'MANDIRI'>('BCA');
   const [accountNumber, setAccountNumber] = useState('');
   const [accCode, setAccCode] = useState('');
+  const [depositTab, setDepositTab] = useState<'QRIS' | 'EWALLET'>('QRIS');
+  const [qrResult, setQrResult] = useState<{ qrString: string; refId: string; msg: string } | null>(null);
   const [loadingTx, setLoadingTx] = useState(false);
   const [txFeedback, setTxFeedback] = useState<{ ok: boolean; msg: string; url?: string } | null>(null);
 
@@ -72,6 +74,34 @@ export default function WalletPage() {
     (bnbBalance || 0) * BNB_PRICE_IDR +
     (earnBalanceIDR || 0) +
     totalInvestmentIDR;
+
+  const handleGenerateQris = async () => {
+    const val = Number(txAmount);
+    if (!val || val < 15000) {
+      setTxFeedback({ ok: false, msg: "Minimal deposit QRIS adalah Rp 15.000." });
+      return;
+    }
+    setLoadingTx(true);
+    setTxFeedback(null);
+    setQrResult(null);
+    try {
+      const res = await fetch("/api/payment", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "DEPOSIT", method: "QRIS", amountIDR: val })
+      });
+      const data = await res.json();
+      if (data.success && data.qrString) {
+        setQrResult({ qrString: data.qrString, refId: data.refId, msg: data.message });
+      } else {
+        setTxFeedback({ ok: false, msg: data.message || "Gagal memuat QRIS." });
+      }
+    } catch {
+      setTxFeedback({ ok: false, msg: "Gagal menghubungi server QRIS." });
+    } finally {
+      setLoadingTx(false);
+    }
+  };
 
   const handleClaimAcc = async () => {
     if (!accCode.trim()) {
@@ -190,23 +220,71 @@ export default function WalletPage() {
       {activeSection === 'DEPOSIT' && (
         <section className="p-4 rounded-2xl bg-[#131822] border border-blue-500/30 space-y-3.5">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold text-white">Deposit via E-Wallet Admin</h2>
+            <h2 className="text-sm font-bold text-white">Deposit Rupiah (QRIS / E-Wallet)</h2>
             <button onClick={() => setActiveSection('ASSETS')} className="text-xs text-gray-400">Tutup</button>
           </div>
-          <div className="p-3 rounded-xl bg-[#0B0E14] border border-gray-800 space-y-1 text-xs">
-            <p className="text-gray-400">1. Transfer nominal deposit (Min. Rp 15.000) ke:</p>
-            <p className="text-white font-bold">DANA / GoPay / OVO: <span className="text-blue-400">085251336081</span></p>
-            <p className="text-gray-300">a.n. <span className="font-semibold">Admin Multi Trading</span></p>
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              onClick={() => { setDepositTab('QRIS'); setTxFeedback(null); }}
+              className={`py-2 rounded-xl text-xs font-bold border ${depositTab === 'QRIS' ? "bg-blue-600/20 border-blue-500 text-blue-400" : "bg-[#0B0E14] border-gray-800 text-gray-400"}`}
+            >
+              QRIS (danz store)
+            </button>
+            <button
+              onClick={() => { setDepositTab('EWALLET'); setTxFeedback(null); setQrResult(null); }}
+              className={`py-2 rounded-xl text-xs font-bold border ${depositTab === 'EWALLET' ? "bg-blue-600/20 border-blue-500 text-blue-400" : "bg-[#0B0E14] border-gray-800 text-gray-400"}`}
+            >
+              DANA / GoPay / OVO
+            </button>
           </div>
+
+          {depositTab === 'QRIS' ? (
+            <div className="space-y-2.5">
+              <input
+                type="number"
+                value={txAmount}
+                onChange={(e) => setTxAmount(e.target.value)}
+                placeholder="Nominal Deposit (Min. Rp 15.000)"
+                className="w-full px-3.5 py-3 rounded-xl bg-[#0B0E14] border border-gray-800 text-xs text-white outline-none"
+              />
+              <button
+                onClick={handleGenerateQris}
+                disabled={loadingTx}
+                className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center justify-center gap-2"
+              >
+                {loadingTx ? <Loader2 className="w-4 h-4 animate-spin" /> : "1. Tampilkan Kode QRIS"}
+              </button>
+              {qrResult && (
+                <div className="p-3 rounded-xl bg-white text-center space-y-2">
+                  <img
+                    src={["https://api.", "qrserver.com", "/v1/create-qr-code/?size=250x250&data=", encodeURIComponent(qrResult.qrString)].join("")}
+                    alt="QRIS danz store"
+                    className="mx-auto w-48 h-48 rounded-lg"
+                  />
+                  <p className="text-[11px] font-bold text-gray-900">{qrResult.msg}</p>
+                  <p className="text-[10px] text-gray-600 font-mono">ID: {qrResult.refId}</p>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="p-3 rounded-xl bg-[#0B0E14] border border-gray-800 space-y-1 text-xs">
+              <p className="text-gray-400">1. Transfer nominal deposit (Min. Rp 15.000) ke:</p>
+              <p className="text-white font-bold">DANA / GoPay / OVO: <span className="text-blue-400">085251336081</span></p>
+              <p className="text-gray-300">a.n. <span className="font-semibold">Admin Multi Trading</span></p>
+            </div>
+          )}
+
           <a
-            href={["https://", "t.me/", "danz_antrean_bot?start=DEP-", Date.now()].join("")}
+            href={["https://", "t.me/", "danz_antrean_bot?start=", qrResult?.refId || ("DEP-" + Date.now())].join("")}
             target="_blank"
             rel="noopener noreferrer"
             className="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs flex items-center justify-center gap-1.5"
           >
             2. Kirim Bukti Transfer ke Bot Telegram <ExternalLink className="w-3.5 h-3.5" />
           </a>
-          <div className="space-y-2 pt-1 border-t border-gray-800">
+
+          <div className="space-y-2 pt-2 border-t border-gray-800">
             <p className="text-[11px] text-gray-400">3. Masukkan Kode ACC yang dikirim bot setelah transfer diverifikasi:</p>
             <input
               type="text"
@@ -218,11 +296,12 @@ export default function WalletPage() {
             <button
               onClick={handleClaimAcc}
               disabled={loadingTx}
-              className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center justify-center gap-2"
+              className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-2"
             >
               {loadingTx ? <Loader2 className="w-4 h-4 animate-spin" /> : "Cairkan Saldo dengan Kode ACC"}
             </button>
           </div>
+
           {txFeedback && (
             <div className={`p-3 rounded-xl text-xs ${txFeedback.ok ? "bg-emerald-500/10 border border-emerald-500/30 text-emerald-300" : "bg-red-500/10 border border-red-500/30 text-red-300"}`}>
               <p>{txFeedback.msg}</p>
