@@ -32,6 +32,7 @@ export default function WalletPage() {
     bnbBalance,
     earnBalanceIDR,
     holdings,
+    futuresPositions,
     transactions,
     stakeToEarn,
     unstakeFromEarn,
@@ -40,6 +41,8 @@ export default function WalletPage() {
   } = useAppStore();
 
   const [localHide, setLocalHide] = useState(hideBalance);
+  const [walletTab, setWalletTab] = useState<'SEMUA' | 'TRADING' | 'FUTURES'>('SEMUA');
+  const [assetFilter, setAssetFilter] = useState<'ALL' | 'crypto' | 'stock' | 'dev'>('ALL');
   const [activeSection, setActiveSection] = useState<'ASSETS' | 'EARN' | 'HISTORY' | 'DEPOSIT' | 'WITHDRAW'>('ASSETS');
   const [earnAmount, setEarnAmount] = useState('');
   const [earnMode, setEarnMode] = useState<'STAKE' | 'UNSTAKE'>('STAKE');
@@ -68,12 +71,15 @@ export default function WalletPage() {
     return acc + item.qty * (currentPrice || 0);
   }, 0);
 
-  const totalPortfolioIDR =
+  const totalFuturesMarginIDR = (futuresPositions || []).reduce((acc, p) => acc + (p.marginIDR || 0), 0);
+  const totalTradingIDR =
     (idrBalance || 0) +
     (usdtBalance || 0) * IDR_PER_USD +
     (bnbBalance || 0) * BNB_PRICE_IDR +
-    (earnBalanceIDR || 0) +
     totalInvestmentIDR;
+  const totalPortfolioIDR = totalTradingIDR + (earnBalanceIDR || 0) + totalFuturesMarginIDR;
+  const activeDisplayTotal =
+    walletTab === 'TRADING' ? totalTradingIDR : walletTab === 'FUTURES' ? totalFuturesMarginIDR : totalPortfolioIDR;
 
   const handleGenerateQris = async () => {
     const val = Number(txAmount);
@@ -174,15 +180,34 @@ export default function WalletPage() {
         )}
       </div>
 
+      <div className="flex border-b border-gray-800/90 text-xs font-bold -mx-1">
+        {[
+          { id: 'SEMUA', label: 'Semua' },
+          { id: 'TRADING', label: 'Trading' },
+          { id: 'FUTURES', label: `Futures (${(futuresPositions || []).length})` }
+        ].map((t) => (
+          <button
+            key={t.id}
+            onClick={() => {
+              setWalletTab(t.id as any);
+              if (t.id === 'FUTURES') setActiveSection('ASSETS');
+            }}
+            className={`flex-1 py-2.5 text-center border-b-2 transition ${walletTab === t.id ? "border-white text-white" : "border-transparent text-gray-500 hover:text-gray-300"}`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
       <section className="p-5 rounded-3xl bg-gradient-to-br from-[#162238] via-[#121826] to-[#0D111A] border border-blue-500/20 shadow-xl space-y-5">
         <div>
           <div className="flex items-center justify-between">
-            <span className="text-xs text-blue-200/70 font-medium">Estimasi Total Nilai Aset</span>
+            <span className="text-xs text-blue-200/70 font-medium">{walletTab === 'TRADING' ? 'Nilai Wallet Trading' : walletTab === 'FUTURES' ? 'Total Margin Futures' : 'Estimasi Total Nilai Aset'}</span>
             <button onClick={() => setLocalHide(!localHide)} className="p-1.5 rounded-lg bg-white/5 text-gray-300">
               {localHide ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
           </div>
-          <p className="text-2xl font-extrabold text-white tracking-tight mt-1">{fmt(totalPortfolioIDR)}</p>
+          <p className="text-2xl font-extrabold text-white tracking-tight mt-1">{fmt(activeDisplayTotal)}</p>
           <div className="flex items-center gap-2 mt-1.5 text-[11px] text-gray-400">
             <span>Tersedia (IDR):</span>
             <span className="text-emerald-400 font-bold">{fmt(idrBalance)}</span>
@@ -354,8 +379,57 @@ export default function WalletPage() {
         ))}
       </div>
 
-      {activeSection === 'ASSETS' && (
+      {activeSection === 'ASSETS' && walletTab === 'FUTURES' && (
         <section className="space-y-2.5">
+          <div className="flex items-center justify-between px-1">
+            <h3 className="text-xs font-bold text-gray-300">Posisi Futures Aktif ({(futuresPositions || []).length})</h3>
+            <span className="text-[11px] text-gray-500">Margin Terkunci: {fmt(totalFuturesMarginIDR)}</span>
+          </div>
+          {(futuresPositions || []).length === 0 ? (
+            <div className="p-6 rounded-2xl bg-[#131822] border border-gray-800 text-center space-y-1">
+              <p className="text-xs font-bold text-gray-300">Belum ada posisi Futures aktif</p>
+              <p className="text-[11px] text-gray-500">Buka menu Futures di bawah untuk mulai trading Long / Short.</p>
+            </div>
+          ) : (
+            (futuresPositions || []).map((pos) => (
+              <div key={pos.id} className="p-3.5 rounded-2xl bg-[#131822] border border-gray-800/90 space-y-2">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className={`px-2 py-0.5 rounded text-[10px] font-extrabold ${pos.side === 'LONG' ? "bg-emerald-500/20 text-emerald-400" : "bg-red-500/20 text-red-400"}`}>
+                      {pos.side} {pos.leverage}x
+                    </span>
+                    <span className="font-bold text-sm text-white">{pos.pair}</span>
+                  </div>
+                  <span className="font-bold text-xs text-white">{fmt(pos.marginIDR)}</span>
+                </div>
+                <div className="grid grid-cols-2 gap-2 text-[11px] text-gray-400 pt-1 border-t border-gray-800/80">
+                  <div>Entry: <span className="text-gray-200 font-mono">{pos.entryPrice.toLocaleString('id-ID')}</span></div>
+                  <div className="text-right">Liq: <span className="text-amber-400 font-mono">{Math.round(pos.liquidationPrice).toLocaleString('id-ID')}</span></div>
+                </div>
+              </div>
+            ))
+          )}
+        </section>
+      )}
+
+      {activeSection === 'ASSETS' && walletTab !== 'FUTURES' && (
+        <section className="space-y-2.5">
+          <div className="flex gap-1.5 overflow-x-auto pb-1">
+            {[
+              { id: 'ALL', label: 'Semua' },
+              { id: 'crypto', label: 'Crypto' },
+              { id: 'stock', label: 'Stocks' },
+              { id: 'dev', label: 'Dev Token' }
+            ].map((f) => (
+              <button
+                key={f.id}
+                onClick={() => setAssetFilter(f.id as any)}
+                className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap transition ${assetFilter === f.id ? "bg-blue-600 text-white" : "bg-[#131822] text-gray-400 border border-gray-800"}`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
           <div className="p-3.5 rounded-2xl bg-[#131822] border border-gray-800/90 flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-full bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center font-extrabold text-xs text-emerald-400">IDR</div>
@@ -377,7 +451,7 @@ export default function WalletPage() {
             </div>
             <div className="text-right"><span className="font-bold text-sm text-white block">{fmt(bnbBalance * BNB_PRICE_IDR)}</span><span className="text-[11px] text-gray-400">Gas & Swap</span></div>
           </div>
-          {holdingList.map((item) => {
+          {holdingList.filter((item) => assetFilter === 'ALL' || item.category === assetFilter).map((item) => {
             const devMatch = DEV_COINS.find((c) => c.symbol === item.symbol);
             const stockMatch = STOCK_LIST.find((s) => s.symbol === item.symbol);
             const currentPrice = devMatch ? devMatch.priceIDR : stockMatch ? stockMatch.priceIDR : item.avgBuyPriceIDR;
