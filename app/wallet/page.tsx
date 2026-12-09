@@ -35,6 +35,8 @@ export default function WalletPage() {
   const [copiedAddr, setCopiedAddr] = useState(false);
   const [receiveCoin, setReceiveCoin] = useState("USDT");
   const [receiveNet, setReceiveNet] = useState("BEP20 (BNB Smart Chain)");
+  const [marketCoins, setMarketCoins] = useState<string[]>([]);
+  const [receiveSearch, setReceiveSearch] = useState("");
   const getCoinWalletAddress = () => {
     if (receiveCoin === "BTC" || receiveNet === "Bitcoin Network") return "bc1qeqwrmpmedgjdnvvdlzdpv7cnhuyut6ngp2r2qr";
     if (receiveCoin === "SOL" || receiveNet === "Solana Network") return "BjfYqqnbXkf4Sn4ZcTEntWXL6wrhXarZGb4tu5zbXH1v";
@@ -421,9 +423,16 @@ export default function WalletPage() {
 
             {walletAddress ? (
               <div className="space-y-3 text-left">
-                {/* Dropdown Pilih Semua Koin */}
+                {/* Dropdown & Pencarian 254 Koin / Saham */}
                 <div>
-                  <label className="text-[10px] text-gray-400 block mb-1">Pilih Koin / Token</label>
+                  <label className="text-[10px] text-gray-400 block mb-1">Cari & Pilih Koin / Saham (254+ Aset)</label>
+                  <input
+                    type="text"
+                    placeholder="Ketik nama koin (misal: BTC, DOGE, AAPL)..."
+                    value={receiveSearch}
+                    onChange={(e) => setReceiveSearch(e.target.value)}
+                    className="w-full px-3 py-2 mb-1.5 rounded-xl bg-[#0B0E14] border border-gray-800 text-xs text-white"
+                  />
                   <select
                     value={receiveCoin}
                     onChange={(e) => {
@@ -436,8 +445,16 @@ export default function WalletPage() {
                     }}
                     className="w-full px-3 py-2.5 rounded-xl bg-[#0B0E14] border border-gray-800 text-xs text-white"
                   >
-                    {Array.from(new Set(["USDT", "BNB", "BTC", "ETH", "SOL", "TRX", ...DEV_COINS.map((c: any) => c.symbol), ...holdingList.map((h: any) => h.symbol)]))
-                      .filter((s) => s !== "IDR")
+                    {Array.from(
+                      new Set([
+                        "USDT", "BNB", "BTC", "ETH", "SOL", "TRX",
+                        ...DEV_COINS.map((c: any) => c.symbol),
+                        ...(typeof STOCK_LIST !== "undefined" ? STOCK_LIST.map((s: any) => s.symbol) : []),
+                        ...marketCoins,
+                        ...holdingList.map((h: any) => h.symbol),
+                      ])
+                    )
+                      .filter((s) => s && s !== "IDR" && s.toLowerCase().includes(receiveSearch.toLowerCase()))
                       .map((sym) => (
                         <option key={sym} value={sym}>{sym}</option>
                       ))}
