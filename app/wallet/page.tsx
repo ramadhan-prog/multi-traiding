@@ -1,11 +1,15 @@
 'use client';
 
-import React, { useState } from 'react';
-import { usePrivy } from '@privy-io/react-auth';
+import React, { useState, useEffect } from 'react';
+import { usePrivy, useWallets } from '@privy-io/react-auth';
+import { createPublicClient, http, formatEther } from 'viem';
+import { bsc } from 'viem/chains';
 import {
   ArrowDownLeft,
   ArrowUpRight,
   ArrowLeftRight,
+  QrCode,
+  Copy,
   PiggyBank,
   History,
   KeyRound,
@@ -26,6 +30,9 @@ import PinModal from '@/components/PinModal';
 
 export default function WalletPage() {
   const { exportWallet, authenticated } = usePrivy();
+  const { wallets } = useWallets();
+  const walletAddress = wallets?.[0]?.address || "";
+  const [copiedAddr, setCopiedAddr] = useState(false);
   const {
     hideBalance,
     idrBalance,
@@ -72,6 +79,14 @@ export default function WalletPage() {
 
   useEffect(() => {
     const fetchLive = async () => {
+      if (walletAddress) {
+        try {
+          const client = createPublicClient({ chain: bsc, transport: http() });
+          const rawBal = await client.getBalance({ address: walletAddress as `0x${string}` });
+          const bnbVal = Number(formatEther(rawBal));
+          if (bnbVal > 0) useAppStore.setState({ bnbBalance: bnbVal });
+        } catch {}
+      }
       try {
         const res = await fetch(["https://api.", "binance.com", "/api/v3/ticker/price"].join(""));
         const arr = await res.json();
@@ -256,7 +271,7 @@ export default function WalletPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-5 gap-1.5 pt-1">
+        <div className="grid grid-cols-6 gap-1 pt-1">
           <button onClick={() => { setActiveSection('DEPOSIT'); setTxFeedback(null); }} className="flex flex-col items-center gap-1.5">
             <div className="w-11 h-11 rounded-2xl bg-blue-600 flex items-center justify-center shadow-lg shadow-blue-600/25">
               <ArrowDownLeft className="w-5 h-5 text-white" />
@@ -268,6 +283,12 @@ export default function WalletPage() {
               <ArrowUpRight className="w-5 h-5 text-blue-400" />
             </div>
             <span className="text-[11px] font-semibold text-gray-200">Tarik</span>
+          </button>
+          <button onClick={() => { setActiveSection('RECEIVE' as any); setTxFeedback(null); }} className="flex flex-col items-center gap-1.5">
+            <div className="w-10 h-10 rounded-2xl bg-[#1C2436] border border-gray-700/70 flex items-center justify-center text-emerald-400">
+              <QrCode className="w-4 h-4" />
+            </div>
+            <span className="text-[10px] font-semibold text-gray-200">Terima</span>
           </button>
           <button onClick={() => { setActiveSection('SWAP' as any); setTxFeedback(null); }} className="flex flex-col items-center gap-1.5">
             <div className="w-11 h-11 rounded-2xl bg-[#1C2436] border border-gray-700/70 flex items-center justify-center text-purple-400">
@@ -379,6 +400,33 @@ export default function WalletPage() {
             <div className={`p-3 rounded-xl text-xs ${txFeedback.ok ? "bg-emerald-500/10 border border-emerald-500/30 text-emerald-300" : "bg-red-500/10 border border-red-500/30 text-red-300"}`}>
               <p>{txFeedback.msg}</p>
             </div>
+          )}
+        </section>
+      )}
+      {(activeSection as string) === 'RECEIVE' && (
+        <section className="p-4 rounded-2xl bg-[#131822] border border-emerald-500/30 space-y-3 text-center">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-bold text-white">Terima Koin (Jaringan BNB / EVM)</h2>
+            <button onClick={() => setActiveSection('ASSETS')} className="text-xs text-gray-400">Tutup</button>
+          </div>
+          {walletAddress ? (
+            <>
+              <div className="p-3 rounded-xl bg-white inline-block mx-auto">
+                <img src={["https://api.", "qrserver.com", "/v1/create-qr-code/?size=200x200&data=", walletAddress].join("")} alt="Wallet QR" className="w-40 h-40" />
+              </div>
+              <p className="text-[11px] text-gray-400">Kirim aset BNB, USDT, atau token BEP-20 ke alamat berikut:</p>
+              <div className="p-2.5 rounded-xl bg-[#0B0E14] border border-gray-800 flex items-center justify-between gap-2">
+                <span className="text-[11px] font-mono text-emerald-400 truncate">{walletAddress}</span>
+                <button
+                  onClick={() => { navigator.clipboard.writeText(walletAddress); setCopiedAddr(true); setTimeout(() => setCopiedAddr(false), 2000); }}
+                  className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-bold flex items-center gap-1 shrink-0"
+                >
+                  <Copy className="w-3 h-3" /> {copiedAddr ? "Tersalin" : "Salin"}
+                </button>
+              </div>
+            </>
+          ) : (
+            <p className="text-xs text-amber-400 py-4">Silakan login terlebih dahulu untuk melihat alamat dompet Anda.</p>
           )}
         </section>
       )}
