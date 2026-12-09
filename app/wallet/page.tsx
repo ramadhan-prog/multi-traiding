@@ -50,6 +50,7 @@ export default function WalletPage() {
   const [payMethod, setPayMethod] = useState<'QRIS' | 'VA'>('QRIS');
   const [bankProvider, setBankProvider] = useState<'BCA' | 'MANDIRI'>('BCA');
   const [accountNumber, setAccountNumber] = useState('');
+  const [accCode, setAccCode] = useState('');
   const [loadingTx, setLoadingTx] = useState(false);
   const [txFeedback, setTxFeedback] = useState<{ ok: boolean; msg: string; url?: string } | null>(null);
 
@@ -72,34 +73,29 @@ export default function WalletPage() {
     (earnBalanceIDR || 0) +
     totalInvestmentIDR;
 
-  const handleDeposit = async () => {
-    const val = Number(txAmount);
-    if (!val || val < 15000) {
-      setTxFeedback({ ok: false, msg: 'Minimal deposit adalah Rp 15.000.' });
+  const handleClaimAcc = async () => {
+    if (!accCode.trim()) {
+      setTxFeedback({ ok: false, msg: "Masukkan Kode ACC dari Bot Telegram terlebih dahulu." });
       return;
     }
     setLoadingTx(true);
     setTxFeedback(null);
     try {
-      const res = await fetch('/api/payment', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'DEPOSIT', method: payMethod, provider: bankProvider, amountIDR: val })
+      const res = await fetch("/api/deposit/claim", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: accCode.trim() })
       });
       const data = await res.json();
-      if (data.success) {
-        depositIDR(val);
-        setTxFeedback({
-          ok: true,
-          msg: 'Tagihan berhasil dibuat! Klik tombol di bawah untuk membayar via Duitku Sandbox.',
-          url: data.paymentUrl
-        });
-        setTxAmount('');
+      if (data.success && data.amountIDR) {
+        depositIDR(data.amountIDR);
+        setTxFeedback({ ok: true, msg: data.message });
+        setAccCode("");
       } else {
-        setTxFeedback({ ok: false, msg: data.message || 'Gagal membuat tagihan.' });
+        setTxFeedback({ ok: false, msg: data.message || "Kode ACC tidak valid." });
       }
     } catch {
-      setTxFeedback({ ok: false, msg: 'Gagal menghubungi server pembayaran.' });
+      setTxFeedback({ ok: false, msg: "Gagal menghubungi server verifikasi." });
     } finally {
       setLoadingTx(false);
     }
@@ -194,32 +190,42 @@ export default function WalletPage() {
       {activeSection === 'DEPOSIT' && (
         <section className="p-4 rounded-2xl bg-[#131822] border border-blue-500/30 space-y-3.5">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold text-white">Deposit Rupiah (Duitku)</h2>
+            <h2 className="text-sm font-bold text-white">Deposit via E-Wallet Admin</h2>
             <button onClick={() => setActiveSection('ASSETS')} className="text-xs text-gray-400">Tutup</button>
           </div>
-          <div className="grid grid-cols-2 gap-2">
-            <button onClick={() => setPayMethod('QRIS')} className={`py-2 rounded-xl text-xs font-bold border ${payMethod === 'QRIS' ? 'bg-blue-600/20 border-blue-500 text-blue-400' : 'bg-[#0B0E14] border-gray-800 text-gray-400'}`}>QRIS Otomatis</button>
-            <button onClick={() => setPayMethod('VA')} className={`py-2 rounded-xl text-xs font-bold border ${payMethod === 'VA' ? 'bg-blue-600/20 border-blue-500 text-blue-400' : 'bg-[#0B0E14] border-gray-800 text-gray-400'}`}>Virtual Account</button>
+          <div className="p-3 rounded-xl bg-[#0B0E14] border border-gray-800 space-y-1 text-xs">
+            <p className="text-gray-400">1. Transfer nominal deposit (Min. Rp 15.000) ke:</p>
+            <p className="text-white font-bold">DANA / GoPay / OVO: <span className="text-blue-400">085251336081</span></p>
+            <p className="text-gray-300">a.n. <span className="font-semibold">Admin Multi Trading</span></p>
           </div>
-          {payMethod === 'VA' && (
-            <div className="grid grid-cols-2 gap-2">
-              {(['BCA', 'MANDIRI'] as const).map((b) => (
-                <button key={b} onClick={() => setBankProvider(b)} className={`py-2 rounded-xl text-xs font-bold border ${bankProvider === b ? 'bg-emerald-600/20 border-emerald-500 text-emerald-400' : 'bg-[#0B0E14] border-gray-800 text-gray-400'}`}>VA {b}</button>
-              ))}
-            </div>
-          )}
-          <input type="number" value={txAmount} onChange={(e) => setTxAmount(e.target.value)} placeholder="Nominal Deposit (Min. Rp 15.000)" className="w-full px-3.5 py-3 rounded-xl bg-[#0B0E14] border border-gray-800 text-xs text-white outline-none" />
-          <button onClick={handleDeposit} disabled={loadingTx} className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center justify-center gap-2">
-            {loadingTx ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Buat Tagihan Deposit'}
-          </button>
+          <a
+            href={["https://", "t.me/", "danz_antrean_bot?start=DEP-", Date.now()].join("")}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs flex items-center justify-center gap-1.5"
+          >
+            2. Kirim Bukti Transfer ke Bot Telegram <ExternalLink className="w-3.5 h-3.5" />
+          </a>
+          <div className="space-y-2 pt-1 border-t border-gray-800">
+            <p className="text-[11px] text-gray-400">3. Masukkan Kode ACC yang dikirim bot setelah transfer diverifikasi:</p>
+            <input
+              type="text"
+              value={accCode}
+              onChange={(e) => setAccCode(e.target.value.toUpperCase())}
+              placeholder="Contoh: ACC-50000-A1B2-9F8E7D"
+              className="w-full px-3.5 py-3 rounded-xl bg-[#0B0E14] border border-gray-800 text-xs text-white font-mono outline-none"
+            />
+            <button
+              onClick={handleClaimAcc}
+              disabled={loadingTx}
+              className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center justify-center gap-2"
+            >
+              {loadingTx ? <Loader2 className="w-4 h-4 animate-spin" /> : "Cairkan Saldo dengan Kode ACC"}
+            </button>
+          </div>
           {txFeedback && (
-            <div className={`p-3 rounded-xl text-xs space-y-2 ${txFeedback.ok ? 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-300' : 'bg-red-500/10 border border-red-500/30 text-red-300'}`}>
+            <div className={`p-3 rounded-xl text-xs ${txFeedback.ok ? "bg-emerald-500/10 border border-emerald-500/30 text-emerald-300" : "bg-red-500/10 border border-red-500/30 text-red-300"}`}>
               <p>{txFeedback.msg}</p>
-              {txFeedback.url && (
-                <a href={txFeedback.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600 text-white font-bold">
-                  Buka Halaman Bayar Duitku <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-              )}
             </div>
           )}
         </section>
