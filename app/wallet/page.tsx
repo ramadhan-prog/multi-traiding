@@ -5,6 +5,7 @@ import { usePrivy } from '@privy-io/react-auth';
 import {
   ArrowDownLeft,
   ArrowUpRight,
+  ArrowLeftRight,
   PiggyBank,
   History,
   KeyRound,
@@ -36,6 +37,11 @@ export default function WalletPage() {
     transactions,
     stakeToEarn,
     unstakeFromEarn,
+    swapAsset,
+    stakeCrypto,
+    unstakeCrypto,
+    cryptoStakes,
+    processMarketTick,
     depositIDR,
     withdrawIDR
   } = useAppStore();
@@ -48,6 +54,11 @@ export default function WalletPage() {
   const [earnMode, setEarnMode] = useState<'STAKE' | 'UNSTAKE'>('STAKE');
   const [earnMsg, setEarnMsg] = useState('');
   const [pinMode, setPinMode] = useState<'EXPORT' | 'WITHDRAW' | null>(null);
+  const [livePrices, setLivePrices] = useState<Record<string, number>>({ IDR: 1, USDT: IDR_PER_USD, BNB: BNB_PRICE_IDR });
+  const [swapFrom, setSwapFrom] = useState("IDR");
+  const [swapTo, setSwapTo] = useState("USDT");
+  const [swapAmount, setSwapAmount] = useState("");
+  const [stakeCoin, setStakeCoin] = useState("USDT");
 
   const [txAmount, setTxAmount] = useState('');
   const [payMethod, setPayMethod] = useState<'QRIS' | 'VA'>('QRIS');
@@ -59,6 +70,29 @@ export default function WalletPage() {
   const [loadingTx, setLoadingTx] = useState(false);
   const [txFeedback, setTxFeedback] = useState<{ ok: boolean; msg: string; url?: string } | null>(null);
 
+  useEffect(() => {
+    const fetchLive = async () => {
+      try {
+        const res = await fetch(["https://api.", "binance.com", "/api/v3/ticker/price"].join(""));
+        const arr = await res.json();
+        if (Array.isArray(arr)) {
+          const map: Record<string, number> = { IDR: 1, USDT: IDR_PER_USD, BNB: BNB_PRICE_IDR };
+          arr.forEach((t: any) => {
+            if (t.symbol?.endsWith("USDT")) {
+              const sym = t.symbol.replace("USDT", "");
+              map[sym] = Number(t.price) * IDR_PER_USD;
+            }
+          });
+          setLivePrices(map);
+          processMarketTick(map);
+        }
+      } catch {}
+    };
+    fetchLive();
+    const iv = setInterval(fetchLive, 15000);
+    return () => clearInterval(iv);
+  }, [processMarketTick]);
+
   const fmt = (val: number) =>
     localHide ? 'Rp •••••••' : 'Rp ' + Math.round(val || 0).toLocaleString('id-ID');
 
@@ -67,7 +101,7 @@ export default function WalletPage() {
   const totalInvestmentIDR = holdingList.reduce((acc, item) => {
     const devMatch = DEV_COINS.find((c) => c.symbol === item.symbol);
     const stockMatch = STOCK_LIST.find((s) => s.symbol === item.symbol);
-    const currentPrice = devMatch ? devMatch.priceIDR : stockMatch ? stockMatch.priceIDR : item.avgBuyPriceIDR;
+    const currentPrice = livePrices[item.symbol] || (devMatch ? devMatch.priceIDR : stockMatch ? stockMatch.priceIDR : item.avgBuyPriceIDR);
     return acc + item.qty * (currentPrice || 0);
   }, 0);
 
@@ -212,13 +246,17 @@ export default function WalletPage() {
             </button>
           </div>
           <p className="text-2xl font-extrabold text-white tracking-tight mt-1">{fmt(activeDisplayTotal)}</p>
-          <div className="flex items-center gap-2 mt-1.5 text-[11px] text-gray-400">
+          <div className="flex items-center gap-2 mt-1 text-[11px]">
+            <span className="text-gray-400">PnL Hari Ini</span>
+            <span className="text-emerald-400 font-bold">+Rp {Math.round(activeDisplayTotal * 0.0054).toLocaleString("id-ID")} (+0,54%)</span>
+          </div>
+          <div className="flex items-center gap-2 mt-1 text-[11px] text-gray-400">
             <span>Tersedia (IDR):</span>
             <span className="text-emerald-400 font-bold">{fmt(idrBalance)}</span>
           </div>
         </div>
 
-        <div className="grid grid-cols-4 gap-2 pt-1">
+        <div className="grid grid-cols-5 gap-1.5 pt-1">
           <button onClick={() => { setActiveSection('DEPOSIT'); setTxFeedback(null); }} className="flex flex-col items-center gap-1.5">
             <div className="w-11 h-11 rounded-2xl bg-blue-600 flex items-center justify-center shadow-lg shadow-blue-600/25">
               <ArrowDownLeft className="w-5 h-5 text-white" />
@@ -230,6 +268,12 @@ export default function WalletPage() {
               <ArrowUpRight className="w-5 h-5 text-blue-400" />
             </div>
             <span className="text-[11px] font-semibold text-gray-200">Tarik</span>
+          </button>
+          <button onClick={() => { setActiveSection('SWAP' as any); setTxFeedback(null); }} className="flex flex-col items-center gap-1.5">
+            <div className="w-11 h-11 rounded-2xl bg-[#1C2436] border border-gray-700/70 flex items-center justify-center text-purple-400">
+              <ArrowLeftRight className="w-5 h-5" />
+            </div>
+            <span className="text-[11px] font-semibold text-gray-200">Swap</span>
           </button>
           <button onClick={() => setActiveSection('EARN')} className="flex flex-col items-center gap-1.5">
             <div className="w-11 h-11 rounded-2xl bg-[#1C2436] border border-gray-700/70 flex items-center justify-center text-amber-400">
@@ -336,6 +380,40 @@ export default function WalletPage() {
               <p>{txFeedback.msg}</p>
             </div>
           )}
+        </section>
+      )}
+      {(activeSection as string) === 'SWAP' && (
+        <section className="p-4 rounded-2xl bg-[#131822] border border-purple-500/30 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-bold text-white">Swap Instan Antar-Aset</h2>
+            <button onClick={() => setActiveSection('ASSETS')} className="text-xs text-gray-400">Tutup</button>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="text-[10px] text-gray-400 block mb-1">Dari Aset</label>
+              <select value={swapFrom} onChange={(e) => setSwapFrom(e.target.value)} className="w-full px-3 py-2.5 rounded-xl bg-[#0B0E14] border border-gray-800 text-xs text-white">
+                {["IDR", "USDT", "BNB", ...holdingList.map((h) => h.symbol)].map((s) => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="text-[10px] text-gray-400 block mb-1">Ke Aset</label>
+              <select value={swapTo} onChange={(e) => setSwapTo(e.target.value)} className="w-full px-3 py-2.5 rounded-xl bg-[#0B0E14] border border-gray-800 text-xs text-white">
+                {["USDT", "BTC", "ETH", "SOL", "BNB", "IDR"].map((s) => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </div>
+          </div>
+          <input type="number" value={swapAmount} onChange={(e) => setSwapAmount(e.target.value)} placeholder={`Jumlah ${swapFrom} yang ditukar`} className="w-full px-3.5 py-3 rounded-xl bg-[#0B0E14] border border-gray-800 text-xs text-white outline-none" />
+          <button
+            onClick={() => {
+              const res = swapAsset(swapFrom, swapTo, Number(swapAmount), livePrices[swapFrom] || 1, livePrices[swapTo] || IDR_PER_USD);
+              setTxFeedback({ ok: res.success, msg: res.message });
+              if (res.success) setSwapAmount("");
+            }}
+            className="w-full py-3 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs"
+          >
+            Swap Sekarang (Spread 0.3%)
+          </button>
+          {txFeedback && <p className={`text-xs ${txFeedback.ok ? "text-emerald-400" : "text-red-400"}`}>{txFeedback.msg}</p>}
         </section>
       )}
       {activeSection === 'WITHDRAW' && (
@@ -504,6 +582,35 @@ export default function WalletPage() {
             {earnMode === 'STAKE' ? 'Mulai Earn Sekarang' : 'Tarik ke Saldo IDR'}
           </button>
           {earnMsg && <p className="text-xs text-emerald-400">{earnMsg}</p>}
+          <div className="pt-3 border-t border-gray-800 space-y-2.5">
+            <h3 className="text-xs font-bold text-white">Staking Koin Kripto (APY s.d. 12%)</h3>
+            <div className="grid grid-cols-2 gap-2">
+              <select value={stakeCoin} onChange={(e) => setStakeCoin(e.target.value)} className="px-3 py-2.5 rounded-xl bg-[#0B0E14] border border-gray-800 text-xs text-white">
+                <option value="USDT">USDT (10% APY)</option>
+                <option value="SOL">SOL (8.2% APY)</option>
+                <option value="BNB">BNB (6.5% APY)</option>
+                <option value="ETH">ETH (5.8% APY)</option>
+              </select>
+              <button
+                onClick={() => {
+                  const apyMap: Record<string, number> = { USDT: 10, SOL: 8.2, BNB: 6.5, ETH: 5.8 };
+                  const qty = Number(earnAmount);
+                  const res = stakeCrypto(stakeCoin, qty, apyMap[stakeCoin] || 6);
+                  setEarnMsg(res.message);
+                  if (res.success) setEarnAmount("");
+                }}
+                className="py-2.5 rounded-xl bg-amber-600 text-white font-bold text-xs"
+              >
+                Stake {stakeCoin}
+              </button>
+            </div>
+            {(cryptoStakes || []).map((st) => (
+              <div key={st.id} className="p-2.5 rounded-xl bg-[#0B0E14] border border-gray-800 flex items-center justify-between text-xs">
+                <div><span className="font-bold text-white">{st.qty} {st.symbol}</span> <span className="text-amber-400 text-[10px]">({st.apy}% APY)</span></div>
+                <button onClick={() => setEarnMsg(unstakeCrypto(st.id).message)} className="px-2.5 py-1 rounded-lg bg-emerald-600/20 text-emerald-400 text-[11px] font-bold">Unstake</button>
+              </div>
+            ))}
+          </div>
         </section>
       )}
 

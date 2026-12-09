@@ -17,6 +17,8 @@ export default function FuturesPage() {
   const [side, setSide] = useState<'LONG' | 'SHORT'>('LONG');
   const [leverage, setLeverage] = useState(10);
   const [marginInput, setMarginInput] = useState('');
+  const [tpInput, setTpInput] = useState('');
+  const [slInput, setSlInput] = useState('');
   const [msg, setMsg] = useState('');
 
   const handleOpen = () => {
@@ -26,6 +28,14 @@ export default function FuturesPage() {
       return;
     }
     const res = openFuturesPosition(selectedPair.pair, side, leverage, margin, selectedPair.price);
+    if (res.success && (Number(tpInput) > 0 || Number(slInput) > 0)) {
+      useAppStore.setState((prev) => ({
+        futuresPositions: prev.futuresPositions.map((p, idx) =>
+          idx === 0 ? { ...p, takeProfitPrice: Number(tpInput) || undefined, stopLossPrice: Number(slInput) || undefined } : p
+        )
+      }));
+    }
+    if (res.success) { setTpInput(""); setSlInput(""); }
     setMsg(res.message);
     if (res.success) setMarginInput('');
   };

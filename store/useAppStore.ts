@@ -20,6 +20,37 @@ export interface TransactionHistory {
   timestamp: string;
 }
 
+export interface LimitOrderItem {
+  id: string;
+  symbol: string;
+  name: string;
+  category: "dev" | "crypto" | "stock";
+  side: "BUY" | "SELL";
+  targetPriceIDR: number;
+  amountIDR: number;
+  qty: number;
+  createdAt: string;
+}
+
+export interface DcaScheduleItem {
+  id: string;
+  symbol: string;
+  name: string;
+  category: "dev" | "crypto" | "stock";
+  amountIDR: number;
+  frequency: "HARIAN" | "MINGGUAN" | "BULANAN";
+  nextRun: string;
+  active: boolean;
+}
+
+export interface CryptoStakeItem {
+  id: string;
+  symbol: string;
+  qty: number;
+  apy: number;
+  stakedAt: string;
+}
+
 export interface FuturesPosition {
   id: string;
   pair: string;
@@ -28,6 +59,8 @@ export interface FuturesPosition {
   marginIDR: number;
   entryPrice: number;
   liquidationPrice: number;
+  takeProfitPrice?: number;
+  stopLossPrice?: number;
   timestamp: string;
 }
 
@@ -51,6 +84,18 @@ interface AppState {
   holdings: Record<string, HoldingItem>;
   transactions: TransactionHistory[];
   futuresPositions: FuturesPosition[];
+  limitOrders: LimitOrderItem[];
+  dcaSchedules: DcaScheduleItem[];
+  cryptoStakes: CryptoStakeItem[];
+  swapAsset: (fromSymbol: string, toSymbol: string, fromAmount: number, fromPriceIDR: number, toPriceIDR: number) => { success: boolean; message: string };
+  placeLimitOrder: (order: Omit<LimitOrderItem, "id" | "createdAt">) => { success: boolean; message: string };
+  cancelLimitOrder: (id: string) => void;
+  addDcaSchedule: (item: Omit<DcaScheduleItem, "id" | "active">) => void;
+  toggleDcaSchedule: (id: string) => void;
+  stakeCrypto: (symbol: string, qty: number, apy: number) => { success: boolean; message: string };
+  unstakeCrypto: (id: string) => { success: boolean; message: string };
+  processMarketTick: (livePricesIDR: Record<string, number>) => void;
+
   priceAlerts: PriceAlertItem[];
   treasuryPools: Record<string, number>;
   treasuryResetCount: number;
@@ -101,6 +146,9 @@ export const useAppStore = create<AppState>()(
       setUserPin: (pin) => set({ userPin: pin }),
 
       idrBalance: 0,
+      limitOrders: [],
+      dcaSchedules: [],
+      cryptoStakes: [],
       usdtBalance: 0,
       bnbBalance: 0,
       earnBalanceIDR: 0,
